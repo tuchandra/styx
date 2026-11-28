@@ -94,4 +94,4 @@ Result:
 1. (22:13) Full flow worked: run start → `A_Combat01` (encounter and Boon reward chosen, 3 enemies, 1 door in `ExitDoors`) → fight → room clear → Zeus boon → door unlocked → `F_Combat01`. Mod packages unloaded on exit. No script errors, and the bat cluster error is gone. **But the enemies drew as black silhouettes**, because `BiomeF` wasn't loaded.
 2. (22:17) Added `BiomeF` to the encounter's `LoadPackages`: enemies fully drawn. The same flow worked again through to `F_Combat01`.
 
-The door uses Hades II's `TartarusDoor03b` look, not the mod's Hades 1 version (see open problem 3).
+Observed in play: zoom, entrance and exit walk-ins (as in Hades 1) and the reward position all looked right. The door uses Hades II's `TartarusDoor03b` look, not the mod's Hades 1 version (see open problem 3).
