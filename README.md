@@ -187,3 +187,4 @@ Test: load the test profile, walk out of the Training Grounds into a run, clear 
 ### Run 2
 
 - Adds `BiomeF` to `MacPortSpikeTartarusEncounter.LoadPackages`. Expect fully drawn Erebus enemies.
+- Applied 2026-11-27 22:15. Save backup: `../save-backups/hades2-20261127-221535-pre-stage3`.
