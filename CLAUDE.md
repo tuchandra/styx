@@ -13,12 +13,13 @@ Experiments toward running Zagreus' Journey on the native Mac Steam build of Had
 - Hades II content: `~/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app/Contents/Resources/Content`
 - Hades 1 content: `~/Library/Application Support/Steam/steamapps/common/Hades/Game.macOS.app/Contents/Resources/Content`
 - Hades II saves: `~/Library/Application Support/Supergiant Games/Hades II` (Steam Cloud synced)
-- Hades II log (engine + package loads, missing files, Lua errors): `<saves dir>/Hades II.log`. Release builds stub out Lua `DebugPrint`, even with `/VerboseScriptLogging=true`. To log from Lua, call `LoadPackages({ Name = "MacPortSpikeLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open (see `MacPortSpikeLog` in `stage2/spike.lua`).
+- Hades II log (engine + package loads, missing files, Lua errors): `<saves dir>/Hades II.log`. Release builds stub out Lua `DebugPrint`, even with `/VerboseScriptLogging=true`. To log from Lua, call `LoadPackages({ Name = "MacPortSpikeLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open (see `MacPortSpikeLog` in `stage3/spike.lua`).
 
 ## Rules
 
 - Back up saves into `../save-backups/hades2-<timestamp>/` before any experiment that changes game files or loads modded content.
 - Never change game files while Hades II is running (`pgrep -x "Hades II"`).
+- Before reverting a stage, make sure the test profile's run checkpoint (`ProfileN_Temp.sav`, resumed on launch) isn't in a modded room. Either leave through a door into a vanilla room, or have the user pick pause → Undo Night.
 - Record every change to the game install in `README.md` with its undo step.
 - Undo paths: each stage's `./stageN.sh revert`, `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts + Game, deletes added files), or Steam → Verify integrity of game files.
 - Vanilla `Content/Game/*.sjson` files are CRLF with no BOM (e.g. `MapGroups.sjson`). Check encodings on raw bytes (`file`, `xxd`): Python text mode silently turns CRLF into `\n`. When editing a vanilla file, keep its BOM and line endings and diff against the original afterwards.
