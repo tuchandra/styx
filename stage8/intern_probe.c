@@ -7,6 +7,8 @@
 //   MPS_INTERN_MODE  "observe" (default): log the table's fill level.
 //                    "replace": also redirect sgg::HashGuid::StringIntern and ::Lookup to tables 8x larger
 //                    (2,097,152 slots, 64 MB of strings), like Hell2Modding's hook_sgg_HashGuid_StringIntern.
+//   MPS_AUDIO=1      also log every sgg::AudioManager::LoadVoiceBank / LoadBank call (through trampolines that call
+//                    the originals) and dump the voice-bank actor list (AudioData::Data mActors) once it's filled.
 //
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
 // The engine reads interned strings only through sgg::HashGuid::gStringBuffer, and only StringIntern, Lookup and
@@ -42,6 +44,9 @@ enum : uintptr_t {
     kGStringBuffer = 0x1064b8630,
     kStringsBufferLen = 0x103d0bd50,
     kTempStringsBufferLen = 0x103d0bd60,
+    kLoadVoiceBank = 0x1001096d8,  // sgg::AudioManager::LoadVoiceBank(char const*, PackageGroup)
+    kLoadBank = 0x1001087f4,       // sgg::AudioManager::LoadBank(eastl::string_view, PackageGroup)
+    kActors = 0x10444c3a0,         // AudioData::Data + 0x90: eastl::vector<ActorData> (48 bytes, name first)
     kLuaMemoryPoolSize = 0x1062ab670,  // MB; default 150; 0 = no fixed pool (what Hell2Modding sets)
 };
 static const uint32_t kOrigSlots = 262144, kOrigBufferBytes = 12582912;
@@ -162,6 +167,93 @@ static int redirect(uintptr_t at, void *target) {
     return 1;
 }
 
+// ---- audio probe ----
+
+// Copy the first 4 instructions of fn (they must be position-independent) and jump back to fn + 16.
+static void *make_trampoline(uintptr_t fn) {
+    uint32_t *t = mmap(NULL, 16384, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (t == MAP_FAILED) return NULL;
+    memcpy(t, (const void *)fn, 16);
+    t[4] = 0x58000050;  // ldr x16, #8
+    t[5] = 0xd61f0200;  // br x16
+    uint64_t back = fn + 16;
+    memcpy(&t[6], &back, 8);
+    if (mprotect(t, 16384, PROT_READ | PROT_EXEC) != 0) {
+        logf_("mprotect RX of trampoline failed");
+        return NULL;
+    }
+    sys_icache_invalidate(t, 32);
+    return t;
+}
+
+// eastl::string (24 bytes): byte 23 >= 0 means inline (size = 23 - byte 23), else {char *data, size_t size, ...}.
+static void eastl_string(const uint8_t *s, const char **data, size_t *size) {
+    int8_t last = (int8_t)s[23];
+    if (last >= 0) {
+        *data = (const char *)s;
+        *size = 23 - last;
+    } else {
+        *data = *(const char *const *)s;
+        *size = *(const size_t *)(s + 8);
+    }
+}
+
+static int actor_count(void) {
+    const uint8_t *const *v = (const uint8_t *const *)G(kActors);
+    return v[0] ? (int)((v[1] - v[0]) / 48) : 0;
+}
+
+static int is_actor(const char *name) {
+    const uint8_t *const *v = (const uint8_t *const *)G(kActors);
+    size_t len = strlen(name);
+    for (const uint8_t *e = v[0]; e && e < v[1]; e += 48) {
+        const char *d;
+        size_t n;
+        eastl_string(e, &d, &n);
+        if (n == len && memcmp(d, name, n) == 0) return 1;
+    }
+    return 0;
+}
+
+static void dump_actors(void) {
+    const uint8_t *const *v = (const uint8_t *const *)G(kActors);
+    char line[16384];
+    size_t at = 0;
+    for (const uint8_t *e = v[0]; e && e < v[1]; e += 48) {
+        const char *d;
+        size_t n;
+        eastl_string(e, &d, &n);
+        if (at + n + 2 < sizeof line) at += snprintf(line + at, sizeof line - at, "%.*s ", (int)n, d);
+    }
+    line[at] = 0;
+    logf_("audio: %d actors: %s", actor_count(), line);
+}
+
+typedef void (*LoadVoiceBankFn)(const char *, uint32_t);
+typedef void (*LoadBankFn)(const char *, size_t, uint32_t);
+static LoadVoiceBankFn gOrigLoadVoiceBank;
+static LoadBankFn gOrigLoadBank;
+
+static void my_load_voice_bank(const char *name, uint32_t group) {
+    logf_("audio: LoadVoiceBank(\"%s\", group %u)%s", name ? name : "(null)", group & 0xff,
+          name && !is_actor(name) ? "  NOT AN ACTOR: the engine will skip it" : "");
+    gOrigLoadVoiceBank(name, group);
+}
+
+static void my_load_bank(const char *data, size_t size, uint32_t group) {
+    logf_("audio: LoadBank(\"%.*s\", group %u)", (int)size, data, group & 0xff);
+    gOrigLoadBank(data, size, group);
+}
+
+static void install_audio_probe(void) {
+    gOrigLoadVoiceBank = (LoadVoiceBankFn)make_trampoline((uintptr_t)G(kLoadVoiceBank));
+    gOrigLoadBank = (LoadBankFn)make_trampoline((uintptr_t)G(kLoadBank));
+    if (!gOrigLoadVoiceBank || !gOrigLoadBank) return;
+    if (redirect((uintptr_t)G(kLoadVoiceBank), (void *)my_load_voice_bank) &&
+        redirect((uintptr_t)G(kLoadBank), (void *)my_load_bank))
+        logf_("audio: logging LoadVoiceBank and LoadBank");
+}
+
 static int install_replacement(void) {
     if (*(uint8_t *)G(kInitialized)) {
         logf_("replace: the engine already initialized its intern table; not replacing");
@@ -195,12 +287,23 @@ static void *observe(void *arg) {
     (void)arg;
     uint32_t last_items = UINT32_MAX;
     int last_pool = -1;
+    int last_actors = -1, actors_stable = 0;
+    int audio = getenv("MPS_AUDIO") != NULL;
     unsigned quiet = 0;
     for (;;) {
         int pool = *(volatile int32_t *)G(kLuaMemoryPoolSize);
         if (pool != last_pool) {
             logf_("LuaMemoryPoolSize = %d MB%s", pool, pool < 1 ? " (no fixed pool)" : "");
             last_pool = pool;
+        }
+        if (audio) {
+            int actors = actor_count();
+            if (actors != last_actors) {
+                last_actors = actors;
+                actors_stable = 0;
+            } else if (actors > 0 && ++actors_stable == 10) {
+                dump_actors();
+            }
         }
         uint32_t items = *(volatile uint32_t *)G(kItemCount);
         uint32_t bytes = *(volatile uint32_t *)G(kBufferLen);
@@ -254,6 +357,7 @@ __attribute__((constructor)) static void init(void) {
     logf_("at load: sInitialized %u, items %u, bytes %u", *(uint8_t *)G(kInitialized), *(uint32_t *)G(kItemCount),
           *(uint32_t *)G(kBufferLen));
     if (strcmp(mode, "replace") == 0) gReplaced = install_replacement();
+    if (getenv("MPS_AUDIO")) install_audio_probe();
     pthread_t t;
     pthread_create(&t, NULL, observe, NULL);
     pthread_detach(t);
