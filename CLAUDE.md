@@ -6,7 +6,7 @@ Experiments toward running Zagreus' Journey on the native Mac Steam build of Had
 
 - `../Hades-II-HadesBiomes/` — Zagreus' Journey source (PC mod, needs Hell2Modding). Prebuilt packages and maps are in `data/Content/`.
 - `../hades2-mac-mods/` — separate patcher that edits vanilla Hades II Lua (`tools/apply-mod.py`, `damage_meter` is enabled). Its `vanilla-backup/` and `tools/restore-vanilla.sh` restore vanilla `Scripts/` and `Game/`.
-- `../save-backups/` — timestamped copies of Hades II saves. `stage2.sh apply` adds one automatically.
+- `../save-backups/` — timestamped copies of Hades II saves. Each `stageN.sh apply` (stage 2 on) adds one automatically.
 
 ## Paths
 
