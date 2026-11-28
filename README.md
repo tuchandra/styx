@@ -262,3 +262,18 @@ Load test 2 (23:51). Applied again, launched to the main menu, quit.
 - The only new engine error: no Metal shader file for the mod's `NikkelM-HadesBiomesMainMenu` package. The engine looks for one for every package name, even the shim's log lines. Probably harmless.
 
 **Correction to load test 2:** the Lua side loaded, but the engine never reached the main menu. My test quit after 15 s and didn't check the screen. On the user's launch (23:53) the game sat on the Supergiant title screen at full CPU for minutes. `sample` shows a loader thread stuck in `sgg::GameDataManager::ReadTextData` → `TextData::Read` → `sgg::HashGuid::StringIntern`. The engine interns every text-data string into a fixed 12 MB buffer with a 262,144-slot linear-probe hash table. When the table is full, the probe loop never ends. Hell2Modding raises both limits 8× (`extend_sgg_sBufferLen_max_size` and the `hook_sgg_HashGuid_StringIntern` detour in `../Hell2Modding/src/main.cpp`). That isn't possible from Lua. The mod adds 572 Text files (44 per language, every language) and grows 30 vanilla ones (8 MB → 43 MB of text in all; 1 MB of it English).
+
+**Text bisection (2026-11-28).** `stage7.sh apply` now filters text placements: `STAGE7_TEXT_LANGS` (default `en`) and `STAGE7_TEXT_EXCLUDE` (a grep -E regex). Each test: apply, launch, then pass if `Launch took` is logged within 10 s of the game starting.
+
+| Mod text installed | Result |
+| --- | --- |
+| All languages | hang in `ReadTextData` |
+| English only (30 files, ~2 MB) | hang |
+| None | OK, launch 5.2 s, main menu |
+| Only the mod's edits to vanilla `HelpText`/`ShellText` | OK |
+| + `Z_TraitText`, `Z_ScreenText`, `Z_MiscText`, `Z_Subtitles` (231 new ids) | OK, 5.1 s |
+| + `Z_HelpText.en.Mods…` (399 more new ids) | hang |
+| + both added HelpText files | hang |
+| + those, `Z_CodexText` and all UI text, no dialogue | hang |
+
+Vanilla English has ~38,000 text ids. The mod's other data (animations, units, obstacles…) uses up almost all the room left in the engine's string-intern table, so only a few hundred new text entries fit. Trimming text can't make the mod's text work. That needs the limit raised, which means patching the game binary (as Hell2Modding does). The default apply installs the largest set that fits (the OK row above, 5.1 s), so the mod's dialogue, codex and most item/boon text show missing-text placeholders.

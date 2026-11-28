@@ -42,6 +42,15 @@ LOVELY=(
   "$DEPS"/NikkelM-Cosmetics_API-3.0.2/plugins/lovely/*.toml
   "$DEPS"/zannc-KeepsakeExtender-2.0.4/plugins/lovely/*.toml
 )
+# Languages to install the mod's text for. Every language's text overflows the engine's fixed string-intern table
+# (12 MB, 262,144 slots; Hell2Modding enlarges it) and launch hangs on the title screen (README "Stage 7").
+# Other languages keep their vanilla text files.
+# STAGE7_TEXT_LANGS overrides it (space-separated; empty for none of the mod's text).
+read -ra TEXT_LANGS <<< "${STAGE7_TEXT_LANGS-en}"
+# STAGE7_TEXT_EXCLUDE: a grep -E regex of text placements to leave out. Even English alone overflows: the default
+# leaves out the dialogue files, the codex and the two added HelpText files, the most that fits (README "Stage 7").
+TEXT_EXCLUDE_DEFAULT='/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
+STAGE7_TEXT_EXCLUDE="${STAGE7_TEXT_EXCLUDE-$TEXT_EXCLUDE_DEFAULT}"
 # Lovely targets plus the two scripts the engine loads directly. Originals go to $STATE/orig/Scripts/.
 MODIFIED=(Main.lua RoomLogic.lua CombatLogic.lua EncounterLogic.lua EventPresentation.lua FamiliarCostumeLogic.lua
   FamiliarCostumePresentation.lua KeepsakeLogic.lua MetaUpgradeCardScreenLogic.lua MetaUpgradeCardScreenPresentation.lua)
@@ -123,7 +132,14 @@ apply() {
   done
   echo "$SHIM_DIR" > "$STATE/shim-dir.txt"
 
-  (cd "$HERE" && uv run -q tools/place_files.py apply "$BUILD/staging/placements.tsv" "$CONTENT" "$STATE/placed")
+  grep -vE $'\tGame/Text/' "$BUILD/staging/placements.tsv" > "$STATE/placements.tsv" || true
+  local lang
+  for lang in ${TEXT_LANGS[@]+"${TEXT_LANGS[@]}"}; do
+    grep -F $'\tGame/Text/'"$lang/" "$BUILD/staging/placements.tsv" \
+      | grep -vE "${STAGE7_TEXT_EXCLUDE:-^$}" >> "$STATE/placements.tsv" || true
+  done
+  echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${STAGE7_TEXT_LANGS-en})"
+  (cd "$HERE" && uv run -q tools/place_files.py apply "$STATE/placements.tsv" "$CONTENT" "$STATE/placed")
   cp -Rp "$BUILD/MacShim" "$SHIM_DIR"
   (cd "$HERE" && uv run -q tools/apply_lovely.py "$CONTENT/Scripts" "${LOVELY[@]}")
 
