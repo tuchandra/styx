@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 7: Zagreus' Journey itself, through MacShim (README "Stage 7").
+# Stage 7: Zagreus' Journey itself, through MacShim (docs/history.md, stage 7).
 #   1. Offline (desktop Lua 5.2, nothing in the game changes): build MacShim with the mod and its 13 dependencies,
 #      run the mod's own first-time setup and every sjson hook (tools/offline.lua install), record its runtime reads
 #      (runtime), build the in-game MacShim folder, and load it once more with in-game file access (check).
@@ -20,7 +20,7 @@ DEPS="$HERE/../thunderstore-deps"
 MOD="$HERE/../Hades-II-HadesBiomes"
 LPEG="$HERE/../LuLPeg/lulpeg.lua"
 SHIM_DIR="$CONTENT/Scripts/MacShim"
-# Latest Thunderstore versions (a mod manager installs the newest, not the listed minimum; README "Stage 7").
+# Latest Thunderstore versions (a mod manager installs the newest, not the listed minimum; docs/history.md, stage 7).
 PLUGINS=(
   "$DEPS/LuaENVY-ENVY-1.2.1"
   "$DEPS/SGG_Modding-ENVY-1.2.1"
@@ -42,15 +42,14 @@ LOVELY=(
   "$DEPS"/NikkelM-Cosmetics_API-3.0.2/plugins/lovely/*.toml
   "$DEPS"/zannc-KeepsakeExtender-2.0.4/plugins/lovely/*.toml
 )
-# Languages to install the mod's text for. Every language's text overflows the engine's fixed string-intern table
-# (12 MB, 262,144 slots; Hell2Modding enlarges it) and launch hangs on the title screen (README "Stage 7").
-# Other languages keep their vanilla text files.
-# STAGE7_TEXT_LANGS overrides it (space-separated; empty for none of the mod's text).
+# Languages to install the mod's text for (space-separated; empty for none). Other languages keep vanilla text.
+# The mod's text overflows the engine's string-intern table unless the stage 8 probe enlarges it, so launch with
+# ./play.sh (README "Pitfalls"). Only English has been tested with the probe.
 read -ra TEXT_LANGS <<< "${STAGE7_TEXT_LANGS-en}"
-# STAGE7_TEXT_EXCLUDE: a grep -E regex of text placements to leave out. Even English alone overflows: the default
-# leaves out the dialogue files, the codex and the two added HelpText files, the most that fits (README "Stage 7").
-TEXT_EXCLUDE_DEFAULT='/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
-STAGE7_TEXT_EXCLUDE="${STAGE7_TEXT_EXCLUDE-$TEXT_EXCLUDE_DEFAULT}"
+# STAGE7_TEXT_EXCLUDE: a grep -E regex of text placements to leave out (default: none). Without the probe, the most
+# English that fits is '/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
+# (no dialogue, codex or help text), and even then a profile load hangs.
+STAGE7_TEXT_EXCLUDE="${STAGE7_TEXT_EXCLUDE-}"
 # Lovely targets plus the two scripts the engine loads directly. Originals go to $STATE/orig/Scripts/.
 MODIFIED=(Main.lua RoomLogic.lua CombatLogic.lua EncounterLogic.lua EventPresentation.lua FamiliarCostumeLogic.lua
   FamiliarCostumePresentation.lua KeepsakeLogic.lua MetaUpgradeCardScreenLogic.lua MetaUpgradeCardScreenPresentation.lua)
