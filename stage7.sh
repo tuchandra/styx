@@ -103,8 +103,14 @@ EOF
   build_shim "$BUILD/install-shim" --config-values "$BUILD/install_config.lua"
   offline install "$BUILD/install-shim"
   offline runtime "$BUILD/install-shim"
+  # The runtime pass only sees the main-menu load. Handlers that run on a profile load (e.g. the mod's OnAnyLoad reads
+  # cache/sjsonLoads.sjson) need the mod's cache files too, so serve all of them.
+  cp "$BUILD/staging/runtime_reads.txt" "$BUILD/staging/vfs_list.txt"
+  (cd "$BUILD/staging/root" && find plugins_data -path '*/cache/*' -type f) | while read -r rel; do
+    printf '%s\t%s\n' "$SHIM_DIR/$rel" "$BUILD/staging/root/$rel"
+  done | grep -vxFf "$BUILD/staging/runtime_reads.txt" >> "$BUILD/staging/vfs_list.txt" || true
   build_shim "$BUILD/MacShim" --config-values "$BUILD/staging/config_values.lua" \
-    --vfs-list "$BUILD/staging/runtime_reads.txt" --exists-list "$BUILD/staging/exists.txt" \
+    --vfs-list "$BUILD/staging/vfs_list.txt" --exists-list "$BUILD/staging/exists.txt" \
     --extra "$BUILD/staging/map_groups.lua" --extra "$BUILD/staging/decoded_index.lua" \
     --decoded-dir "$BUILD/staging/decoded"
   rm -f "$BUILD/MacShim/plugin_data_sources.lua"
