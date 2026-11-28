@@ -35,4 +35,4 @@ Experiments toward running Zagreus' Journey on the native Mac Steam build of Had
 - Undo paths: each stage's `./stageN.sh revert`, `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts + Game, deletes added files), or Steam → Verify integrity of game files.
 - Vanilla `Content/Game/*.sjson` files are CRLF with no BOM (e.g. `MapGroups.sjson`). Check encodings on raw bytes (`file`, `xxd`): Python text mode silently turns CRLF into `\n`. When editing a vanilla file, keep its BOM and line endings and diff against the original afterwards.
 - `apply-mod.py` rewrites every file any patch touches (UTF-8, no BOM, LF), even for disabled patches, so a raw diff against `vanilla-backup/` shows ~28 changed files. Compare ignoring BOM/CRLF.
-- The disk is nearly full (~13 GB free). Hard-link game files rather than copy them.
+- Disk space is limited (~62 GB free on 2026-11-28; the game installs are 24 GB). Hard-link game files rather than copy them.
