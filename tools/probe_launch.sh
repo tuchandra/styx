@@ -29,7 +29,7 @@ case "${1:-}" in
     mode=$2 name=$3
     shift 3
     if pgrep -x "Hades II" >/dev/null; then echo "Hades II is already running." >&2; exit 1; fi
-    [ -f "$DYLIB" ] || { echo "build $DYLIB first (stage8/build.sh)" >&2; exit 1; }
+    [ -f "$DYLIB" ] || { echo "build $DYLIB first (tools/build_probe.sh)" >&2; exit 1; }
     log="$PWD/stage8/logs/$name.log"
     rm -f "$log"
     t=$(date +%s)
