@@ -137,7 +137,7 @@ end
 shimIo.write = realIo.write
 shimIo.read = realIo.read
 
--- Match the game's globals (README "Stage 5"), then give the shim its io/os/loadfile through MacShim's own tables.
+-- Match the game's globals (docs/history.md, stage 5), then give the shim its io/os/loadfile through MacShim's own tables.
 for _, name in ipairs( { "io", "os", "require", "package", "loadstring", "unpack", "setfenv", "getfenv", "module" } ) do
 	_G[name] = nil
 end
@@ -273,7 +273,7 @@ end
 end
 if mode ~= "check" then useDesktopFiles() end
 
--- Engine load order (README "Stage 6"): Main.lua with the shim at its top, RoomLogic.lua, then the first map.
+-- Engine load order (docs/history.md, stage 6): Main.lua with the shim at its top, RoomLogic.lua, then the first map.
 local function runScript( name )
 	local t0 = realOs.clock()
 	local chunk = assert( realLoadfile( SCRIPTS .. "/" .. name ) )

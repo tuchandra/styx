@@ -2,7 +2,7 @@
 -- native Mac Hades II (vanilla Lua 5.2, no io/os/require, no native hooks).
 --
 -- Loaded by the line stage 6 prepends to Scripts/Main.lua, with MacShimRoot set to this folder's absolute path.
--- Mirrors ReturnOfModdingBase/Hell2Modding (see README "Stage 5"):
+-- Mirrors ReturnOfModdingBase/Hell2Modding (see docs/history.md, stage 5):
 --   * each plugin gets its own _ENV whose __index is plugin_G (a copy of _G's lowercase keys plus rom, io, os)
 --   * rom.mods[guid] is that _ENV; plugins/<folder>/main.lua runs with it, in dependency order
 --   * rom.on_import.pre/post fire around each game script load: Main.lua and RoomLogic.lua (loaded by the engine,
@@ -159,7 +159,7 @@ local function shimRequire( name )
 	end
 	return loader( name )
 end
--- SJSON's decoder needs LPeg (a C library Hell2Modding bundles); LuLPeg is a pure Lua port (README "Stage 6").
+-- SJSON's decoder needs LPeg (a C library Hell2Modding bundles); LuLPeg is a pure Lua port (docs/history.md, stage 6).
 S.preload.lpeg = function()
 	-- LuLPeg captures require when it loads (for string/table/math), so give it plugin_G.
 	local chunk = assert( loadfile( S.root .. "/lulpeg.lua", "t", S.pluginG ) )
@@ -179,7 +179,7 @@ rom.log = {}
 function rom.log.info( ... ) S.log( "info", ... ) end
 function rom.log.warning( ... ) S.log( "warning", ... ) end
 -- Debug lines are too many to log in-game (each is a file open), except Zagreus' Journey's "[Script Loading]" steps,
--- which get the Lua heap size: they show where memory goes (README "Stage 7").
+-- which get the Lua heap size: they show where memory goes (docs/history.md, stage 7).
 S.debugPattern = "^%[Script Loading%]"
 function rom.log.debug( msg, ... )
 	if type( msg ) == "string" and string.find( msg, S.debugPattern ) then
@@ -407,7 +407,7 @@ pluginG._G = pluginG
 S.pluginG = pluginG
 
 -- sjson decode cache. LuLPeg needs ~150 MB of garbage to decode the mod's 1 MB of Hades 1 sjson, and the game's Lua
--- runs out of memory ("not enough memory"; README "Stage 7"). The offline runtime pass records each decode's input and
+-- runs out of memory ("not enough memory"; docs/history.md, stage 7). The offline runtime pass records each decode's input and
 -- result (decoded/NNNN.lua: { text = ..., value = ... }, indexed by text length in decoded_index.lua); here a decode of
 -- the same text loads the saved table instead (a fresh copy each time). Virtual files lose \r (Lua long strings turn
 -- CRLF into LF), so texts are compared without it.
@@ -594,7 +594,7 @@ end
 
 function S.PostImport( name )
 	if name == "RoomLogic.lua" then
-		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (README "Stage 7": memory cap).
+		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (docs/history.md, stage 7: memory cap).
 		-- and collect eagerly while it runs: it leaves ~3x its live data as garbage.
 		collectgarbage()
 		S.log( "RoomLogic.lua loaded", memory() )

@@ -1,5 +1,5 @@
 -- Desktop check for MacShim, run with Lua 5.2 (~/.local/lua52/bin/lua). Removes what the game's Lua lacks
--- (README "Stage 5" probe), stubs the few engine functions the plugins touch, then replays the engine's load order:
+-- (docs/history.md, stage 5 probe), stubs the few engine functions the plugins touch, then replays the engine's load order:
 -- Main.lua (shim bootstrap at its top), RoomLogic.lua and an Import, a map load, then a StartOver call.
 --
 -- Usage: ~/.local/lua52/bin/lua tools/fake_game.lua SHIM_DIR
