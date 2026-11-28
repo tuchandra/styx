@@ -43,17 +43,59 @@ How we got here: [docs/history.md](docs/history.md).
 
 ## Install from scratch
 
-**Prerequisites:**
-- Hades II and Hades 1, both from Steam on this Mac. The mod copies Hades 1's files during setup.
-- Neighbouring folders in `~/code/hades/`:
-  - `Hades-II-HadesBiomes/`: the mod's source, including `data/`;
-  - `thunderstore-deps/`: the 13 dependencies;
-  - `LuLPeg/` at `f07f5be`;
-  - `lpeg-1.0.2/` (optional, makes the build ~5× faster): LPeg 1.0.2 from inf.puc-rio.br (sha256 `48d66576…a15ffe`), built in that folder with `cc -O2 -bundle -undefined dynamic_lookup -I"$HOME/.local/lua52/include" lpcap.c lpcode.c lpprint.c lptree.c lpvm.c -o lpeg.so`.
-- Lua 5.2.4 at `~/.local/lua52/bin/lua`, built from lua.org to match the game.
-- `uv`, and Xcode's `clang`.
+**On a fresh Mac.** These commands set up everything the build needs. They were checked on 2026-11-28. Everything goes in one parent folder, here `~/code/hades`. The scripts only need the other folders to sit next to this repo.
 
-**Steps.** Quit the game first.
+1. **Both games, from Steam:** Hades II and Hades (the Mac version). Launch each once.
+   - enginepatch only works with one Hades II build. Check you have it: `dwarfdump --uuid ~/Library/Application\ Support/Steam/steamapps/common/Hades\ II/Hades\ II.app/Contents/MacOS/Hades\ II` must print `35CD2E50-2D78-3A63-835B-3EB1224C6D65`.
+   - Any other build needs new addresses in `enginepatch/enginepatch.c` first (Pitfalls, "Launching").
+2. **Tools:** Xcode's command-line tools (`clang`, `swift`) and `uv`. The build's Python scripts use uv, which fetches its own Python.
+   ```
+   xcode-select --install
+   curl -LsSf https://astral.sh/uv/install.sh | sh     # or: brew install uv
+   ```
+3. **Lua 5.2.4,** the game's Lua version, installed to `~/.local/lua52`:
+   ```
+   cd /tmp && curl -fLO https://www.lua.org/ftp/lua-5.2.4.tar.gz
+   shasum -a 256 lua-5.2.4.tar.gz   # b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b
+   tar xzf lua-5.2.4.tar.gz && cd lua-5.2.4 && make macosx && make install INSTALL_TOP="$HOME/.local/lua52"
+   ```
+4. **This repo, the mod, and LuLPeg:**
+   - The mod's `data/` folder is 1.8 GB; its git history is another 9 GB.
+   - Fetching only the tested commit skips the history.
+   ```
+   mkdir -p ~/code/hades && cd ~/code/hades
+   git clone <this repo> mac-port-spike
+   mkdir Hades-II-HadesBiomes && cd Hades-II-HadesBiomes && git init -q \
+     && git fetch --depth 1 https://github.com/NikkelM/Hades-II-HadesBiomes.git a32dda827b1e108fa47cb5f89f22c258a3622925 \
+     && git checkout -q FETCH_HEAD && cd ..
+   git clone https://github.com/pygy/LuLPeg.git && git -C LuLPeg checkout -q f07f5be
+   ```
+5. **The mod's 13 dependencies,** at the versions tested. Each one goes in `thunderstore-deps/<namespace>-<name>-<version>/`:
+   ```
+   mkdir -p thunderstore-deps && cd thunderstore-deps
+   for pkg in LuaENVY/ENVY/1.2.1 SGG_Modding/ENVY/1.2.1 SGG_Modding/SJSON/1.0.3 SGG_Modding/Chalk/2.1.2 \
+       SGG_Modding/ReLoad/1.0.3 SGG_Modding/DemonDaemon/1.1.1 SGG_Modding/ModUtil/4.0.1 zannc/GodsAPI/2.1.5 \
+       zannc/KeepsakeExtender/2.0.4 zannc/SharedKeepsakePort/1.5.0 NikkelM/Cosmetics_API/3.0.2 \
+       NikkelM/Music_Maker_API/1.1.0 NikkelM/Hades_OST_for_the_Music_Maker/1.5.4; do
+     dir="$(echo "$pkg" | tr / -)"
+     curl -fL -o "$dir.zip" "https://thunderstore.io/package/download/$pkg/" && mkdir "$dir" && unzip -q "$dir.zip" -d "$dir" && rm "$dir.zip"
+   done
+   cd ..
+   ```
+   These are the newest versions, not the mod's listed minimums, which conflict (docs/history.md, stage 7). Keep these exact versions: `install.sh` names each folder.
+6. **Native LPeg** (optional; the build takes ~40 s with it, ~3.5 min without):
+   ```
+   curl -fLO https://www.inf.puc-rio.br/~roberto/lpeg/lpeg-1.0.2.tar.gz
+   shasum -a 256 lpeg-1.0.2.tar.gz   # 48d66576051b6c78388faad09b70493093264588fcd0f258ddaab1cdd4a15ffe
+   tar xzf lpeg-1.0.2.tar.gz && rm lpeg-1.0.2.tar.gz && cd lpeg-1.0.2 \
+     && cc -O2 -bundle -undefined dynamic_lookup -I"$HOME/.local/lua52/include" lpcap.c lpcode.c lpprint.c lptree.c lpvm.c -o lpeg.so \
+     && cd ..
+   ```
+7. **Build and install** (below). Then optionally build the launcher with `mac-port-spike/launcher/build.sh`.
+
+The result, in `~/code/hades/`: `mac-port-spike/`, `Hades-II-HadesBiomes/`, `thunderstore-deps/` (13 folders), `LuLPeg/` and `lpeg-1.0.2/`.
+
+**Build and install,** in `mac-port-spike/`, with the game closed:
 
 ```
 ./install.sh build     # offline, ~40 s (~3.5 min without native LPeg); changes nothing in the game

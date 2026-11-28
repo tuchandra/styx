@@ -79,3 +79,4 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - The install pass's output is cached by an input fingerprint, so a rebuild with unchanged inputs takes about 10 s.
   - Full build: 3.5 min → 41 s.
 - **Renamed** for clarity: MacShim → **modloader** (`modloader/`, installed as `Content/Scripts/Modloader`, globals `Modloader*`, log prefix `ModloaderLog_`). The probe → **enginepatch** (`enginepatch/`, `enginepatch.dylib`, env `ENGINEPATCH_*`). `tools/probe_launch.sh` → `tools/launch.sh`. Entries above keep the old names.
+- **Fresh-Mac setup** added to the README: tools, Lua 5.2.4, the mod at `a32dda82` (shallow), LuLPeg, the 13 Thunderstore packages by URL, and native LPeg. The dependency loop was run and produced folders identical to the ones in use, and the mod's pinned commit fetches.
