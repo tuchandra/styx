@@ -67,3 +67,7 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
     - its map list missed groups written `Map=` (Asphodel, Elysium, Styx, Erebus challenges).
     - Replaced by a native `LoadPackage` hook in the probe, as in Hell2Modding; the lists come from `package_overrides.tsv`.
   - **A crash after Asterius:** SIGSEGV in `Obstacle::IsObscuring` reading `pAnim` (0x110) of an obstacle with no animation. Ported Hell2Modding's guard; my first review of that hook missed this path.
+- **Play-test 8: the first full clear.** Profile4 resumed at Asterius (checkpoint flag restored) and cleared the run: Theseus and Asterius, Styx, Hades, the surface ending.
+  - No crashes and no Lua errors.
+  - Package overrides applied in Elysium, Styx and the Surface.
+  - Only missing voice lines (FMOD error 74).
