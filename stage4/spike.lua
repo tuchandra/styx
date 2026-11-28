@@ -113,6 +113,10 @@ WeaponData.HeavyMelee =
 EncounterData.MacPortSpikeThugEncounter =
 {
 	UnthreadedEvents = EncounterSets.EncounterEventsDefault,
+	-- Required: the spawn loop calls RandomFloat( SpawnIntervalMin, SpawnIntervalMax ) (run 1 crashed without them).
+	-- Generated encounters inherit them; hand-written ones like FIntroFight set them per wave in OverrideValues.
+	SpawnIntervalMin = 0.2,
+	SpawnIntervalMax = 0.4,
 	SpawnWaves =
 	{
 		{

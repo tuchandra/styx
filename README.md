@@ -112,3 +112,8 @@ How the mod builds a Hades 1 enemy (the parts the Thug needs):
 - `stage4/spike.lua`: hand-converted `EnemyData.HeavyMelee` (`AggroAI`) and `WeaponData.HeavyMelee`. Encounter `MacPortSpikeThugEncounter`: one wave of 3 Thugs. The room lists the Thug Binks so `StartRoomPreLoadBinks` loads them. No `BiomeF`.
 
 Applied 2026-11-27 22:27. Save backup: `../save-backups/hades2-20261127-222706-pre-stage4`.
+
+Result: run 1 (22:27). Lua error in the spawn loop: `RandomLogic.lua:110: attempt to perform arithmetic on local 'high' (a nil value)`, from `EncounterLogic.lua:631` `RandomFloat( encounter.SpawnIntervalMin, encounter.SpawnIntervalMax )`. A hand-written encounter must set both. No Thugs spawned, and input stayed blocked. Says nothing yet about the new sjson files or Binks.
+
+Run 2: adds `SpawnIntervalMin = 0.2`, `SpawnIntervalMax = 0.4` to `MacPortSpikeThugEncounter`.
+- Applied 2026-11-27 22:29. Save backup: `../save-backups/hades2-20261127-222909-pre-stage4`.
