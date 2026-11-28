@@ -19,11 +19,12 @@ From the offline passes (tools/offline.lua):
   --vfs-list FILE       lines "VIRTUAL_PATH<TAB>SOURCE_PATH": extra text files served as virtual files
   --exists-list FILE    lines "VIRTUAL_PATH": files that exist in the install, for rom.path.exists and io.open
   --config-values FILE  config_values.lua, the plugins' saved config
-  --extra FILE          another file to put in the folder as-is (map_groups.lua)
+  --extra FILE          another file to put in the folder as-is (map_groups.lua, decoded_index.lua)
+  --decoded-dir DIR     saved sjson decodes (decoded/NNNN.lua) for MacShim's decode cache
 
 Usage:
     uv run tools/build_shim.py OUT_DIR --lpeg ../LuLPeg/lulpeg.lua [--root ROOT] [--vfs-list FILE]
-        [--exists-list FILE] [--config-values FILE] [--extra FILE]... PLUGIN_DIR...
+        [--exists-list FILE] [--config-values FILE] [--extra FILE]... [--decoded-dir DIR] PLUGIN_DIR...
 """
 
 import argparse
@@ -143,6 +144,7 @@ def build(
     exists_list: Path | None,
     config_values: Path | None,
     extras: list[Path],
+    decoded_dir: Path | None,
 ) -> None:
     plugins = load_order([read_plugin(d) for d in plugin_dirs])
     if out_dir.exists():
@@ -184,6 +186,8 @@ def build(
         shutil.copy2(config_values, out_dir / "config_values.lua")
     for extra in extras:
         shutil.copy2(extra, out_dir / extra.name)
+    if decoded_dir is not None:
+        shutil.copytree(decoded_dir, out_dir / "decoded")
 
     (out_dir / "plugins.lua").write_text("return {\n" + "\n".join(entries) + "\n}\n", encoding="utf-8")
     index = "\n".join(f"\t[{lua_quote(path)}] = {lua_quote(name)}," for path, name in vfs.items())
@@ -206,6 +210,7 @@ def main() -> None:
     parser.add_argument("--exists-list", type=Path)
     parser.add_argument("--config-values", type=Path)
     parser.add_argument("--extra", type=Path, action="append", default=[])
+    parser.add_argument("--decoded-dir", type=Path)
     args = parser.parse_args()
     out_dir = args.out_dir.resolve()
     build(
@@ -217,6 +222,7 @@ def main() -> None:
         args.exists_list,
         args.config_values,
         args.extra,
+        args.decoded_dir,
     )
 
 

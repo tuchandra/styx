@@ -96,7 +96,8 @@ EOF
   offline runtime "$BUILD/install-shim"
   build_shim "$BUILD/MacShim" --config-values "$BUILD/staging/config_values.lua" \
     --vfs-list "$BUILD/staging/runtime_reads.txt" --exists-list "$BUILD/staging/exists.txt" \
-    --extra "$BUILD/staging/map_groups.lua"
+    --extra "$BUILD/staging/map_groups.lua" --extra "$BUILD/staging/decoded_index.lua" \
+    --decoded-dir "$BUILD/staging/decoded"
   rm -f "$BUILD/MacShim/plugin_data_sources.lua"
   offline check "$BUILD/MacShim"
   echo "Built $BUILD/MacShim; $(wc -l < "$BUILD/staging/placements.tsv") files to place in Content."

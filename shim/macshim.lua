@@ -386,6 +386,53 @@ pluginG.require = shimRequire
 pluginG._G = pluginG
 S.pluginG = pluginG
 
+-- sjson decode cache. LuLPeg needs ~150 MB of garbage to decode the mod's 1 MB of Hades 1 sjson, and the game's Lua
+-- runs out of memory ("not enough memory"; README "Stage 7"). The offline runtime pass records each decode's input and
+-- result (decoded/NNNN.lua: { text = ..., value = ... }, indexed by text length in decoded_index.lua); here a decode of
+-- the same text loads the saved table instead (a fresh copy each time). Virtual files lose \r (Lua long strings turn
+-- CRLF into LF), so texts are compared without it.
+local function stripCR( text )
+	return ( string.gsub( text, "\r\n?", "\n" ) )
+end
+S.stripCR = stripCR
+S.decodedIndex = {}
+do
+	local index = loadfile( S.root .. "/decoded_index.lua" )
+	if index ~= nil then
+		S.decodedIndex = index()
+	end
+end
+local function sjsonObject( t, order )
+	return setmetatable( t, { __sjsontype = "object", __sjsonorder = order } )
+end
+local sjsonArrayMeta = { __sjsontype = "array" }
+local function sjsonArray( t )
+	return setmetatable( t, sjsonArrayMeta )
+end
+function S.wrapSjsonDecode( env )
+	local decode = env.decode
+	env.decode = function( text, ... )
+		if type( text ) == "string" then
+			local key = stripCR( text )
+			for _, file in ipairs( S.decodedIndex[#key] or {} ) do
+				local chunk = loadfile( S.root .. "/decoded/" .. file )
+				local entry = chunk and chunk( sjsonObject, sjsonArray )
+				if entry ~= nil and entry.text == key then
+					return entry.value
+				end
+			end
+			if S.recordDecode == nil and #key > 4096 then
+				S.log( "sjson decode cache miss", #key )
+			end
+		end
+		local results = table.pack( decode( text, ... ) )
+		if S.recordDecode ~= nil and type( text ) == "string" then
+			S.recordDecode( text, results[1] )
+		end
+		return table.unpack( results, 1, results.n )
+	end
+end
+
 S.failures = 0
 local function report( what, ok, err )
 	if not ok then
@@ -421,6 +468,9 @@ function S.loadPlugin( info )
 	local ok, runErr = xpcall( chunk, debug.traceback )
 	if report( info.guid .. " main.lua", ok, runErr ) then
 		S.log( "loaded", info.guid )
+		if info.guid == "SGG_Modding-SJSON" then
+			S.wrapSjsonDecode( env )
+		end
 	end
 	return ok
 end
@@ -519,6 +569,10 @@ function S.installPackageHooks()
 end
 
 function S.PostImport( name )
+	if name == "RoomLogic.lua" then
+		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (README "Stage 7": memory cap).
+		collectgarbage()
+	end
 	fire( S.postImport, name, "post" )
 	if name == "RoomLogic.lua" then
 		S.installPackageHooks()

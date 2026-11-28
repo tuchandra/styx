@@ -192,7 +192,8 @@ do
 	for word in ( "and break do else elseif end false for function goto if in local nil not or repeat return then " ..
 		"true until while" ):gmatch( "%a+" ) do keywords[word] = true end
 	for fn in pairs( called ) do
-		if not defined[fn] and not keywords[fn] and _G[fn] == nil then
+		-- MacShim* names are stage 7's own lines in Main.lua/RoomLogic.lua (when it's applied).
+		if not defined[fn] and not keywords[fn] and _G[fn] == nil and not fn:match( "^MacShim" ) then
 			natives[fn] = true
 			_G[fn] = function() return nil end
 		end
@@ -282,6 +283,17 @@ local function runScript( name )
 		S.failures = S.failures + 1
 	end
 	S.log( string.format( "ran %s (%.1fs)", name, realOs.clock() - t0 ) )
+end
+-- The game's Lua has a memory cap (stage 7 hit "not enough memory" at about 250 MB peak), so track the peak.
+local memPeak = 0
+local function trackMemory()
+	local kb = collectgarbage( "count" )
+	if kb > memPeak then memPeak = kb end
+end
+debug.sethook( trackMemory, "", 10000 )
+local function memoryReport()
+	collectgarbage()
+	return string.format( "Lua memory peak %.0f MB, after load %.0f MB", memPeak / 1024, collectgarbage( "count" ) / 1024 )
 end
 local function loadGame()
 	S.Start()
@@ -474,14 +486,74 @@ if mode == "install" then
 elseif mode == "check" then
 	loadGame()
 	local zj = rom.mods["NikkelM-Zagreus_Journey"]
-	print( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %.0fs", S.failures,
-		tostring( zj and zj.IsValidInstallation ), realOs.clock() - started ) )
+	print( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %s, %.0fs", S.failures,
+		tostring( zj and zj.IsValidInstallation ), memoryReport(), realOs.clock() - started ) )
 	if not ( zj and zj.IsValidInstallation ) then S.failures = S.failures + 1 end
 else
 	local manifest = assert( realLoadfile( STAGING .. "/manifest.lua" ) )()
 	for dest, src in pairs( manifest.links ) do links[dest] = src end
 	S.configValues = assert( realLoadfile( STAGING .. "/config_values.lua" ) )()
+	-- Save every sjson decode for MacShim's decode cache (in-game LuLPeg runs out of memory).
+	local function longString( text )
+		local level = 0
+		while string.find( text, "]" .. string.rep( "=", level ) .. "]", 1, true ) do level = level + 1 end
+		local eq = string.rep( "=", level )
+		return "[" .. eq .. "[\n" .. text .. "]" .. eq .. "]"
+	end
+	local function number( n )
+		if n ~= n then return "(0/0)" end
+		if n == math.huge then return "(1/0)" end
+		if n == -math.huge then return "(-1/0)" end
+		if math.floor( n ) == n and math.abs( n ) < 2^53 then return string.format( "%d", n ) end
+		return string.format( "%.17g", n )
+	end
+	local function value( v, out )
+		local t = type( v )
+		if t == "string" then out[#out + 1] = quote( v )
+		elseif t == "number" then out[#out + 1] = number( v )
+		elseif t == "boolean" then out[#out + 1] = tostring( v )
+		elseif t == "table" then
+			local meta = getmetatable( v )
+			if meta and meta.__sjsontype == "array" then
+				out[#out + 1] = "A{"
+				for i = 1, #v do value( v[i], out ) out[#out + 1] = "," end
+				out[#out + 1] = "}"
+			else
+				out[#out + 1] = "O({"
+				for k, x in pairs( v ) do
+					out[#out + 1] = "["
+					value( k, out )
+					out[#out + 1] = "]="
+					value( x, out )
+					out[#out + 1] = ","
+				end
+				out[#out + 1] = "},{"
+				for _, k in ipairs( meta and meta.__sjsonorder or {} ) do
+					value( k, out )
+					out[#out + 1] = ","
+				end
+				out[#out + 1] = "})"
+			end
+		else
+			error( "can't save a decoded " .. t )
+		end
+	end
+	local decodedIndex, decodedCount = {}, 0
+	S.recordDecode = function( text, result )
+		if type( result ) ~= "table" then return end
+		local key = S.stripCR( text )
+		local name = string.format( "%04d.lua", decodedCount )
+		decodedCount = decodedCount + 1
+		local out = { "local O, A = ...\nreturn { text = ", longString( key ), ", value = " }
+		value( result, out )
+		out[#out + 1] = " }\n"
+		writeAll( STAGING .. "/decoded/" .. name, table.concat( out ) )
+		decodedIndex[#key] = decodedIndex[#key] or {}
+		table.insert( decodedIndex[#key], name )
+	end
 	loadGame()
+	S.recordDecode = nil
+	writeAll( STAGING .. "/decoded_index.lua", "return " .. serialize( decodedIndex ) .. "\n" )
 
 	local out = {}
 	for _, path in ipairs( readOrder ) do
@@ -500,7 +572,7 @@ else
 	end
 	table.sort( exists )
 	writeAll( STAGING .. "/exists.txt", table.concat( exists, "\n" ) .. "\n" )
-	print( string.format( "runtime pass: %d files read, %d existing files, %d failures, %.0fs", #readOrder, #exists,
-		S.failures, realOs.clock() - started ) )
+	print( string.format( "runtime pass: %d files read, %d sjson decodes saved, %d existing files, %d failures, %.0fs",
+		#readOrder, decodedCount, #exists, S.failures, realOs.clock() - started ) )
 end
 if S.failures > 0 then realOs.exit( 1 ) end
