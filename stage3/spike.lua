@@ -16,6 +16,8 @@ EncounterData.MacPortSpikeTartarusEncounter =
 	InheritFrom = { "GeneratedF" },
 	LoadPackages =
 	{
+		-- Erebus enemy art. F_* maps get it from their MapGroup; A_* maps get the Tartarus group instead (run 1).
+		"BiomeF",
 		"ModsNikkelMHadesBiomesFxOriginal",
 		"NikkelM-HadesBiomesFxModded",
 		"RoomManagerModsNikkelMHadesBiomes",

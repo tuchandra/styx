@@ -174,3 +174,16 @@ Save risk: `StartOver` writes a run checkpoint pointing at `A_Combat01`. Don't r
 Applied 2026-11-27 22:12. Save backup: `../save-backups/hades2-20261127-221213-pre-stage3`.
 
 Test: load the test profile, walk out of the Training Grounds into a run, clear the room, pick up the reward, take the door.
+
+### Result: run 1 (2026-11-27 22:13)
+
+- **The run room works end to end.** Leaving the Training Grounds went through the `StartOver` wrapper into `A_Combat01`. The log shows `encounter=MacPortSpikeTartarusEncounter reward=Boon set=F`, then after 4s `enemies=3 doors=1 exitGroup=1`.
+- Erebus enemies spawned at the map's spawn points, fought and did damage. Melinoë cleared the room, took the Zeus boon, and the door unlocked (Zeus icon on the door, `Proceed` prompt).
+- The door led to `F_Combat01` (`World::Begin() A_Combat01 -> F_Combat01`). All five mod packages unloaded and `BiomeF` loaded.
+- No script errors and no `Could not find thing` for the bat cluster.
+- **Enemies drew as black silhouettes.** Erebus enemy art is in `BiomeF.pkg`, which loads only through the `F_*` MapGroup. `A_Combat01` gets the Tartarus group, and `LoadSpawnPackages` didn't load `BiomeF`.
+- `ZeusUpgrade.pkg` not found: also happens in vanilla (no such package; harmless).
+
+### Run 2
+
+- Adds `BiomeF` to `MacPortSpikeTartarusEncounter.LoadPackages`. Expect fully drawn Erebus enemies.
