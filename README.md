@@ -5,7 +5,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 ## Status (2026-11-27)
 
 - **Stages 1–4 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room. A hand-ported Hades 1 enemy (Wretched Thug) spawns, is drawn from Hades 1 Bink videos, walks, attacks and dies.
-- **Game install right now:** only `damage_meter` from `hades2-mac-mods` (stage 6 reverted).
+- **Game install right now:** `damage_meter` from `hades2-mac-mods`, plus stage 7 (Zagreus' Journey through MacShim) applied. Undo: `./stage7.sh revert`.
 - **Next:** see [Open problems](#open-problems).
 
 ## What we know
