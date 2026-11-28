@@ -55,3 +55,7 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **Mod settings and start region** come from a launcher-written Lua file outside `Content`, which MacShim reads. Settings apply at launch.
 - **The start region** copies the mod's debug region trials: `StartingBiome` plus `RunOverrides`.
 - **Status:** unit-tested offline (`tools/test_launcher_settings.lua`), not yet in the game.
+- **Play-test 6: the X_Intro crash.** After Megaera, the route map played, then the game aborted on Asphodel's first frame:
+  - The crash report shows `__stack_chk_fail` in `sgg::Obstacle::UpdateSortScore`, a 64-entry attached-obstacle list on the stack with no bounds check.
+  - The probe now raises that function's frame from 816 to 4080 bytes (880 entries).
+  - Added `tools/crash_report.py`.

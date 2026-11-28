@@ -8,7 +8,7 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Works (play-tested through Tartarus):**
 - the main menu with the mod's logo, and the "installation successful" screen;
-- Tartarus runs, the shop, and the Megaera fight;
+- Tartarus runs, the shop, the Megaera fight and the route map to Asphodel;
 - death back to the Crossroads;
 - Hades 1 voices (gods, Hades, Megaera), Tartarus music, the shop theme and the boss music;
 - all English text, including the full dialogue.
@@ -17,6 +17,9 @@ How we got here: [docs/history.md](docs/history.md).
 - **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
+- **A few voice lines are missing** (FMOD error 74 in the probe log), e.g. the mod's custom Chaos and Melinoë lines and a few Zagreus lines.
+
+**Fixed, awaiting a play-test:** entering Asphodel (`X_Intro`) crashed the game; the probe now patches it (Pitfalls, "The engine").
 
 **Untested:** Asphodel, Elysium, Styx, the Surface, and the bosses after Megaera. The launcher's start region and mod settings (2026-11-28) are unit-tested offline but not yet in the game, and need a rebuild and reinstall first.
 
@@ -80,7 +83,8 @@ Three pieces stand in for Hell2Modding.
    - **MacShim** (`shim/macshim.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
    - **The probe** (`stage8/intern_probe.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
      - it replaces the engine's string table with one 8× larger;
-     - it fixes FMOD lookups by GUID.
+     - it fixes FMOD lookups by GUID;
+     - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it.
    - **Engine options**: `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0` remove the fixed Lua and FMOD memory pools, as Hell2Modding does.
 
 ### Hell2Modding features and their Mac equivalents
@@ -100,6 +104,7 @@ Three pieces stand in for Hell2Modding.
 | Voice banks load without an actor check | Actors added to `Game/Audio.sjson` (`tools/add_voice_actors.py`) | Works |
 | `rom.audio.load_bank` | MacShim loads a package of the same name, which also loads `Audio/Desktop/<name>.bank` | Works |
 | FMOD `getEvent` hook (GUID events) | dyld `__interpose` in the probe | Works |
+| (Windows doesn't crash here) | Probe patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Fixed, awaiting a play-test |
 | `rom.tethers.add` | None; logged and skipped | **Missing** |
 | ImGui settings overlay | The launcher app writes a settings file MacShim reads at launch | Not yet tested in-game |
 
@@ -146,6 +151,8 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 **The engine**
 - **Failures are often silent.** A missing FMOD event, a voice bank whose name isn't an actor, and an ungrown table all fail without a useful log line. Release builds stub out Lua `DebugPrint`. To log from Lua, call `LoadPackages({ Name = "MacPortSpikeLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open.
+- **Crashes: run `uv run tools/crash_report.py`.** It prints the newest macOS crash report (in `~/Library/Logs/DiagnosticReports/`, often under `Retired/`, and symbolicated, because the game ships with symbols), the rooms being entered, and the probe log's notable lines.
+- **Fixed-size engine arrays.** `sgg::Obstacle::UpdateSortScore` walks an obstacle's attached obstacles with a 64-entry list on the stack and no bounds check. Hades 1's Asphodel islands attach more than that, so entering `X_Intro` overran the stack canary and macOS aborted the game (`__stack_chk_fail`) on the room's first frame. The probe raises the function's frame size, which gives the list 880 entries. Other engine code may have similar limits.
 - **`sample "Hades II" 2` shows where a hang is.** `lldb` can't attach (hardened runtime).
 - **Harmless log noise:**
   - every package load also tries a same-named `.bank`, and a Metal shader file, so there are "Error opening file" lines for both;
@@ -214,6 +221,7 @@ The repo contains only our code: MacShim, the build and install scripts, and the
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
 | `stage8/intern_probe.c` | The probe dylib. Env: `MPS_LOG`; `MPS_INTERN_MODE=observe\|replace`; `MPS_AUDIO=1` logs audio; `MPS_SKIP_BANKS`/`MPS_SKIP_VOICE` skip loads, for bisecting |
+| `tools/crash_report.py` | Summarises the newest crash: stack, room, probe log |
 | `tools/build_probe.sh` | Builds the probe; safe while the game runs |
 | `tools/probe_launch.sh` | `start <observe\|replace> <log-name> [options]`, `quit` |
 | `tools/launch_check.sh` | A Steam launch to the menu: passes on `Launch took` within 10 s (vanilla installs only) |
