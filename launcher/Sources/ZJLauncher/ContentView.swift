@@ -115,6 +115,7 @@ struct ContentView: View {
                                     Text(option.detail).font(.caption).foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .toggleStyle(.switch)
                             .tint(Theme.green)
@@ -144,6 +145,9 @@ struct ContentView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
+                    if model.log.isEmpty {
+                        Text("Script output appears here.")
+                    }
                     ForEach(Array(model.log.enumerated()), id: \.offset) { index, line in
                         Text(line).id(index)
                     }
