@@ -49,6 +49,8 @@ enum : uintptr_t {
     kLoadVoiceBank = 0x1001096d8,  // sgg::AudioManager::LoadVoiceBank(char const*, PackageGroup)
     kLoadBank = 0x1001087f4,       // sgg::AudioManager::LoadBank(eastl::string_view, PackageGroup)
     kActors = 0x10444c3a0,         // AudioData::Data + 0x90: eastl::vector<ActorData> (48 bytes, name first)
+    kAudioMemoryPoolSize = 0x10601fc80,       // MB; 0 = FMOD without a fixed pool (what Hell2Modding sets)
+    kAudioMemoryPoolVoiceSize = 0x10601fc84,  // MB, added to the above
     kLuaMemoryPoolSize = 0x1062ab670,  // MB; default 150; 0 = no fixed pool (what Hell2Modding sets)
 };
 static const uint32_t kOrigSlots = 262144, kOrigBufferBytes = 12582912;
@@ -310,7 +312,7 @@ static int install_replacement(void) {
 static void *observe(void *arg) {
     (void)arg;
     uint32_t last_items = UINT32_MAX;
-    int last_pool = -1;
+    int last_pool = -1, last_audio = -1, last_voice = -1;
     int last_actors = -1, actors_stable = 0;
     int audio = getenv("MPS_AUDIO") != NULL;
     unsigned quiet = 0;
@@ -328,6 +330,14 @@ static void *observe(void *arg) {
             } else if (actors > 0 && ++actors_stable == 10) {
                 dump_actors();
             }
+        }
+        int audio_pool = *(volatile int32_t *)G(kAudioMemoryPoolSize);
+        int voice_pool = *(volatile int32_t *)G(kAudioMemoryPoolVoiceSize);
+        if (audio_pool != last_audio || voice_pool != last_voice) {
+            logf_("AudioMemoryPoolSize = %d MB, AudioMemoryPoolVoiceSize = %d MB%s", audio_pool, voice_pool,
+                  audio_pool == 0 ? " (no fixed FMOD pool)" : "");
+            last_audio = audio_pool;
+            last_voice = voice_pool;
         }
         uint32_t items = *(volatile uint32_t *)G(kItemCount);
         uint32_t bytes = *(volatile uint32_t *)G(kBufferLen);

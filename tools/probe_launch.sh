@@ -3,14 +3,17 @@
 # and leave it running. The game's entitlements allow DYLD_INSERT_LIBRARIES, so the install is untouched.
 # Usage:
 #   tools/probe_launch.sh start <observe|replace> <log-name> [game options]   # log: stage8/logs/<log-name>.log
-#     Game options are /Name=value engine options. /LuaMemoryPoolSize=0 lifts the 150 MB Lua heap cap (as
-#     Hell2Modding does); the mod needs it for a full run.
+#     Game options are /Name=value engine options, added after the defaults below.
+#   MPS_AUDIO=1, MPS_SKIP_BANKS, MPS_SKIP_VOICE: audio probe settings (see stage8/intern_probe.c).
 #   tools/probe_launch.sh quit
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GAME_LOG="$HOME/Library/Application Support/Supergiant Games/Hades II/Hades II.log"
 EXE="$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app/Contents/MacOS/Hades II"
 DYLIB="$PWD/stage8/build/intern_probe.dylib"
+# Engine memory pools the mod outgrows; Hell2Modding sets all three to 0 (no fixed pool) for the same reason.
+# Defaults: Lua 150 MB, FMOD 115 MB + 500 MB voice.
+DEFAULT_OPTIONS=(/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0)
 # Launch the exe directly: DYLD_* is stripped when going through SIP-protected binaries such as /usr/bin/nohup.
 
 quit_game() {
@@ -31,7 +34,7 @@ case "${1:-}" in
     rm -f "$log"
     t=$(date +%s)
     DYLD_INSERT_LIBRARIES="$DYLIB" MPS_LOG="$log" MPS_INTERN_MODE="$mode" \
-      "$EXE" "$@" >"$PWD/stage8/logs/$name.stdout.txt" 2>&1 &
+      "$EXE" "${DEFAULT_OPTIONS[@]}" "$@" >"$PWD/stage8/logs/$name.stdout.txt" 2>&1 &
     for _ in $(seq 1 20); do
       sleep 1
       if [ "$(stat -f '%m' "$GAME_LOG")" -gt "$t" ] && grep -q 'Launch took' "$GAME_LOG"; then break; fi
