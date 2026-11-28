@@ -60,7 +60,7 @@ final class LauncherModel: ObservableObject {
 
     func closeGame() {
         perform("Closing Hades II…") { model in
-            try await model.script("tools/probe_launch.sh", ["quit"])
+            try await model.script("tools/launch.sh", ["quit"])
         }
     }
 
@@ -73,7 +73,7 @@ final class LauncherModel: ObservableObject {
         }
     }
 
-    /// Revert, rebuild and apply: picks up changes to the mod, its dependencies or MacShim. The game isn't launched
+    /// Revert, rebuild and apply: picks up changes to the mod, its dependencies or Modloader. The game isn't launched
     /// in between, so the run checkpoint doesn't matter here (unlike a plain Remove).
     func reinstall() {
         let installed = status.installed

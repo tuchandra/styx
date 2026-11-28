@@ -1,5 +1,5 @@
--- Desktop check for MacShim's launcher settings (shim/macshim.lua, "Launcher settings"): the config overlay and the
--- start-region redirect of StartNewRun. Loads macshim.lua alone (no plugins) from a scratch folder.
+-- Desktop check for Modloader's launcher settings (modloader/modloader.lua, "Launcher settings"): the config overlay and the
+-- start-region redirect of StartNewRun. Loads modloader.lua alone (no plugins) from a scratch folder.
 --
 -- Usage: ~/.local/lua52/bin/lua tools/test_launcher_settings.lua SCRATCH_DIR
 
@@ -15,19 +15,19 @@ local function write( path, text )
 	f:close()
 end
 
-local root = dir .. "/Scripts/MacShim"
+local root = dir .. "/Scripts/Modloader"
 os.execute( "mkdir -p '" .. root .. "'" )
 write( root .. "/config_values.lua", [[return { ["Mod.cfg"] = { ["config|a"] = false, ["config|b"] = 1 } }]] )
 local settings = dir .. "/settings.lua"
 write( settings, [[return { startRegion = "Elysium", config = { ["Mod.cfg"] = { ["config|a"] = true } } }]] )
 
-MacShimEmit = function( msg ) print( "shim | " .. msg ) end
+ModloaderEmit = function( msg ) print( "modloader | " .. msg ) end
 function LoadPackages() end
-MacShimRoot = root
-MacShimSettings = settings
-local shimPath = arg[0]:gsub( "tools/test_launcher_settings%.lua$", "shim/macshim.lua" )
-assert( loadfile( shimPath ) )()
-local S = MacShim
+ModloaderRoot = root
+ModloaderSettings = settings
+local modloaderPath = arg[0]:gsub( "tools/test_launcher_settings%.lua$", "modloader/modloader.lua" )
+assert( loadfile( modloaderPath ) )()
+local S = Modloader
 
 check( "config overlay replaces a saved value", S.configValues["Mod.cfg"]["config|a"] == true )
 check( "config overlay keeps other values", S.configValues["Mod.cfg"]["config|b"] == 1 )

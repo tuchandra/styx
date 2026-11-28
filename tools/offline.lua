@@ -1,4 +1,4 @@
--- Offline passes for MacShim, run with desktop Lua 5.2 (~/.local/lua52/bin/lua). They load the same MacShim build
+-- Offline passes for Modloader, run with desktop Lua 5.2 (~/.local/lua52/bin/lua). They load the same Modloader build
 -- the game will load, at the same virtual paths, but with real file access: reads come from the Hades II/Hades 1
 -- installs, and every write lands in STAGING (never in a game folder).
 --
@@ -8,10 +8,10 @@
 --   runtime  Loads the plugins again with the installed state (config values from the install pass) and records
 --            which files they read. Those become the in-game virtual files (STAGING/runtime_reads.txt), and every
 --            installed file goes into STAGING/exists.txt.
---   check    Loads the final in-game build (BUILD) with the in-game shim's own io (virtual files, exists index), so
+--   check    Loads the final in-game build (BUILD) with the in-game modloader's own io (virtual files, exists index), so
 --            a missing virtual file shows up here instead of in the game. Only loadfile is mapped to BUILD.
 --
--- ROOT is the folder's in-game path (Content/Scripts/MacShim); BUILD is where that build really is.
+-- ROOT is the folder's in-game path (Content/Scripts/Modloader); BUILD is where that build really is.
 --
 -- Usage: ~/.local/lua52/bin/lua tools/offline.lua install|runtime|check ROOT BUILD STAGING H1_RESOURCES
 
@@ -95,14 +95,14 @@ end
 local reads = {}
 local readOrder = {}
 
-local shimIo = {}
-function shimIo.open( path, fmode )
+local modloaderIo = {}
+function modloaderIo.open( path, fmode )
 	path = normalize( path )
 	fmode = fmode or "r"
 	if string.find( fmode, "[wa+]" ) then
 		local stage = staged( path )
 		if stage == nil then
-			error( "write outside the shim's folders: " .. path, 2 )
+			error( "write outside the modloader's folders: " .. path, 2 )
 		end
 		removed[path] = nil
 		links[path] = nil
@@ -131,11 +131,11 @@ function shimIo.open( path, fmode )
 	function handle:close() return f:close() end
 	return handle
 end
-function shimIo.lines( path, ... )
-	return assert( shimIo.open( path ) ):lines( ... )
+function modloaderIo.lines( path, ... )
+	return assert( modloaderIo.open( path ) ):lines( ... )
 end
-shimIo.write = realIo.write
-shimIo.read = realIo.read
+modloaderIo.write = realIo.write
+modloaderIo.read = realIo.read
 
 -- ZJ_LPEG_SO: a native LPeg (C, built for Lua 5.2) for the install and runtime passes, in place of LuLPeg, which is
 -- pure Lua and slow. It changes only the parser, not the output. The game itself always uses LuLPeg.
@@ -145,7 +145,7 @@ if lpegSo ~= nil and lpegSo ~= "" and mode ~= "check" then
 	nativeLpeg = assert( package.loadlib( lpegSo, "luaopen_lpeg" ) )()
 end
 
--- Match the game's globals (docs/history.md, stage 5), then give the shim its io/os/loadfile through MacShim's own tables.
+-- Match the game's globals (docs/history.md, stage 5), then give the modloader its io/os/loadfile through Modloader's own tables.
 for _, name in ipairs( { "io", "os", "require", "package", "loadstring", "unpack", "setfenv", "getfenv", "module" } ) do
 	_G[name] = nil
 end
@@ -162,7 +162,7 @@ end
 loadfile = mappedLoadfile
 function dofile( path ) return assert( mappedLoadfile( path ) )() end
 
-MacShimEmit = function( msg ) print( "shim | " .. msg ) end
+ModloaderEmit = function( msg ) print( "modloader | " .. msg ) end
 
 -- The game's own Lua runs for real (Main.lua, RoomLogic.lua and everything they Import), so plugins see the real
 -- game data. Engine natives are stubbed: every capitalised name the scripts call but never define.
@@ -200,8 +200,8 @@ do
 	for word in ( "and break do else elseif end false for function goto if in local nil not or repeat return then " ..
 		"true until while" ):gmatch( "%a+" ) do keywords[word] = true end
 	for fn in pairs( called ) do
-		-- MacShim* names are install.sh's own lines in Main.lua/RoomLogic.lua (when it's applied).
-		if not defined[fn] and not keywords[fn] and _G[fn] == nil and not fn:match( "^MacShim" ) then
+		-- Modloader* names are install.sh's own lines in Main.lua/RoomLogic.lua (when it's applied).
+		if not defined[fn] and not keywords[fn] and _G[fn] == nil and not fn:match( "^Modloader" ) then
 			natives[fn] = true
 			_G[fn] = function() return nil end
 		end
@@ -227,19 +227,19 @@ function Import( name )
 	return assert( realLoadfile( SCRIPTS .. "/" .. name ) )()
 end
 
-MacShimRoot = ROOT
-assert( mappedLoadfile( ROOT .. "/macshim.lua" ) )()
+ModloaderRoot = ROOT
+assert( mappedLoadfile( ROOT .. "/modloader.lua" ) )()
 if nativeLpeg ~= nil then
-	MacShim.preload.lpeg = function() return nativeLpeg end
+	Modloader.preload.lpeg = function() return nativeLpeg end
 	print( "native LPeg " .. tostring( nativeLpeg.version() ) .. " from " .. lpegSo )
 end
-local S = MacShim
+local S = Modloader
 local rom = S.rom
 
--- Desktop versions of what the in-game shim can't do.
+-- Desktop versions of what the in-game modloader can't do.
 local function useDesktopFiles()
 for k in pairs( S.io ) do S.io[k] = nil end
-for k, v in pairs( shimIo ) do S.io[k] = v end
+for k, v in pairs( modloaderIo ) do S.io[k] = v end
 S.os.clock = realOs.clock
 S.os.time = realOs.time
 S.os.date = realOs.date
@@ -276,7 +276,7 @@ function rom.path.copy_file( src, dest )
 		return false, "source not found: " .. src
 	end
 	if staged( dest ) == nil then
-		return false, "destination outside the shim's folders: " .. dest
+		return false, "destination outside the modloader's folders: " .. dest
 	end
 	links[dest] = real
 	removed[dest] = nil
@@ -285,7 +285,7 @@ end
 end
 if mode ~= "check" then useDesktopFiles() end
 
--- Engine load order (docs/history.md, stage 6): Main.lua with the shim at its top, RoomLogic.lua, then the first map.
+-- Engine load order (docs/history.md, stage 6): Main.lua with the modloader at its top, RoomLogic.lua, then the first map.
 local function runScript( name )
 	local t0 = realOs.clock()
 	local chunk = assert( realLoadfile( SCRIPTS .. "/" .. name ) )
@@ -446,7 +446,7 @@ if mode == "install" then
 			elseif rel:match( "^Hell2Modding%-SJSON/" ) then
 				place( "add", source .. "/" .. rel, "Game/" .. rel:sub( 20 ) )
 			elseif rel:match( "^[^/]+%.pkg$" ) or rel:match( "^[^/]+%.pkg_manifest$" ) then
-				-- Loaded by absolute path under Hell2Modding; MacShim's LoadPackages wrapper uses the bare name.
+				-- Loaded by absolute path under Hell2Modding; Modloader's LoadPackages wrapper uses the bare name.
 				place( "add", source .. "/" .. rel, "Packages/1080p/" .. rel )
 				place( "add", source .. "/" .. rel, "Packages/720p/" .. rel )
 			else
@@ -494,7 +494,7 @@ else
 	local manifest = assert( realLoadfile( STAGING .. "/manifest.lua" ) )()
 	for dest, src in pairs( manifest.links ) do links[dest] = src end
 	S.configValues = assert( realLoadfile( STAGING .. "/config_values.lua" ) )()
-	-- Save every sjson decode for MacShim's decode cache (in-game LuLPeg runs out of memory).
+	-- Save every sjson decode for Modloader's decode cache (in-game LuLPeg runs out of memory).
 	local function longString( text )
 		local level = 0
 		while string.find( text, "]" .. string.rep( "=", level ) .. "]", 1, true ) do level = level + 1 end
@@ -556,8 +556,8 @@ else
 	S.recordDecode = nil
 	writeAll( STAGING .. "/decoded_index.lua", "return " .. serialize( decodedIndex ) .. "\n" )
 
-	-- rom.data.load_package_overrides_set as the mod leaves it with a valid install, for the probe's native
-	-- LoadPackage hook (probe/intern_probe.c): one line per package, then the packages to load in its place.
+	-- rom.data.load_package_overrides_set as the mod leaves it with a valid install, for enginepatch's native
+	-- LoadPackage hook (enginepatch/enginepatch.c): one line per package, then the packages to load in its place.
 	local overrideLines = {}
 	for name, list in pairs( S.packageOverrides ) do
 		table.insert( overrideLines, name .. "\t" .. table.concat( list, "\t" ) )

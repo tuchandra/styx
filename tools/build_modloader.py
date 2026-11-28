@@ -6,10 +6,10 @@
 # ///
 
 """
-Build a MacShim folder: shim/macshim.lua, the plugins it loads (in dependency order) and virtual files for the text
+Build a Modloader folder: modloader/modloader.lua, the plugins it loads (in dependency order) and virtual files for the text
 files plugins read with io (the game's Lua has no io).
 
-ROOT is the absolute path the folder will have in the game (Content/Scripts/MacShim); it defaults to OUT_DIR. Each
+ROOT is the absolute path the folder will have in the game (Content/Scripts/Modloader); it defaults to OUT_DIR. Each
 PLUGIN_DIR is one of:
   * a Thunderstore package folder (`Namespace-Name-1.2.3` with manifest.json), with its Lua either at the top level or
     in `plugins/`, and optional data files in `plugins_data/`
@@ -20,10 +20,10 @@ From the offline passes (tools/offline.lua):
   --exists-list FILE    lines "VIRTUAL_PATH": files that exist in the install, for rom.path.exists and io.open
   --config-values FILE  config_values.lua, the plugins' saved config
   --extra FILE          another file to put in the folder as-is (package_overrides.tsv, decoded_index.lua)
-  --decoded-dir DIR     saved sjson decodes (decoded/NNNN.lua) for MacShim's decode cache
+  --decoded-dir DIR     saved sjson decodes (decoded/NNNN.lua) for Modloader's decode cache
 
 Usage:
-    uv run tools/build_shim.py OUT_DIR --lpeg ../LuLPeg/lulpeg.lua [--root ROOT] [--vfs-list FILE]
+    uv run tools/build_modloader.py OUT_DIR --lpeg ../LuLPeg/lulpeg.lua [--root ROOT] [--vfs-list FILE]
         [--exists-list FILE] [--config-values FILE] [--extra FILE]... [--decoded-dir DIR] PLUGIN_DIR...
 """
 
@@ -44,11 +44,11 @@ logger.add(
     format=lambda r: f"<green>{{time:HH:mm:ss}}</green> | <level>{r['level'].name.lower():8}</level> | <cyan>{{name}}</cyan>:<cyan>{{function}}</cyan>:<cyan>{{line}}</cyan> - {{message}}\n",
 )
 
-SHIM_LUA = Path(__file__).resolve().parent.parent / "shim" / "macshim.lua"
+MODLOADER_LUA = Path(__file__).resolve().parent.parent / "modloader" / "modloader.lua"
 # Not needed at runtime.
 SKIP_SUFFIXES = {".png", ".md"}
 SKIP_NAMES = {"LICENSE", "manifest.json"}
-# Provided by MacShim itself.
+# Provided by Modloader itself.
 NATIVE_DEPS = {"Hell2Modding-Hell2Modding"}
 
 
@@ -150,7 +150,7 @@ def build(
     if out_dir.exists():
         shutil.rmtree(out_dir)
     (out_dir / "vfs").mkdir(parents=True)
-    shutil.copy2(SHIM_LUA, out_dir / "macshim.lua")
+    shutil.copy2(MODLOADER_LUA, out_dir / "modloader.lua")
     shutil.copy2(lpeg, out_dir / "lulpeg.lua")
 
     vfs: dict[str, str] = {}

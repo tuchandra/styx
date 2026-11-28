@@ -1,7 +1,7 @@
--- MacShim: a Lua stand-in for the parts of Hell2Modding that Zagreus' Journey and its dependencies use, for the
+-- Modloader: a Lua stand-in for the parts of Hell2Modding that Zagreus' Journey and its dependencies use, for the
 -- native Mac Hades II (vanilla Lua 5.2, no io/os/require, no native hooks).
 --
--- Loaded by the line install.sh apply prepends to Scripts/Main.lua, with MacShimRoot set to this folder's absolute path.
+-- Loaded by the line install.sh apply prepends to Scripts/Main.lua, with ModloaderRoot set to this folder's absolute path.
 -- Mirrors ReturnOfModdingBase/Hell2Modding (see docs/history.md, stage 5):
 --   * each plugin gets its own _ENV whose __index is plugin_G (a copy of _G's lowercase keys plus rom, io, os)
 --   * rom.mods[guid] is that _ENV; plugins/<folder>/main.lua runs with it, in dependency order
@@ -9,9 +9,9 @@
 --     so install.sh edits them) and everything loaded through Import (wrapped below)
 -- Text files that plugins read with io are generated offline as Lua files (vfs/, indexed by vfs_index.lua).
 
-MacShim = MacShim or {}
-local S = MacShim
-S.root = MacShimRoot
+Modloader = Modloader or {}
+local S = Modloader
+S.root = ModloaderRoot
 S.content = S.root:match( "^(.*)/Scripts/[^/]+$" )
 
 -- Logging. Release builds stub out DebugPrint, so in-game we ask the engine to load a package that doesn't exist; it
@@ -19,12 +19,12 @@ S.content = S.root:match( "^(.*)/Scripts/[^/]+$" )
 S.logBuffer = {}
 S.canEmit = false
 local function emit( msg )
-	if MacShimEmit ~= nil then
-		return MacShimEmit( msg )
+	if ModloaderEmit ~= nil then
+		return ModloaderEmit( msg )
 	end
 	local safe = string.gsub( msg, "[^%w%-]", "_" )
 	for i = 1, #safe, 150 do
-		( S.baseLoadPackages or LoadPackages )({ Name = "MacPortSpikeLog_shim_" .. string.sub( safe, i, i + 149 ),
+		( S.baseLoadPackages or LoadPackages )({ Name = "ModloaderLog_" .. string.sub( safe, i, i + 149 ),
 			IgnoreAssert = true })
 	end
 end
@@ -126,7 +126,7 @@ function S.io.open( path, mode )
 		text = ""
 	end
 	if text == nil then
-		return nil, path .. ": No such file or directory (MacShim vfs)"
+		return nil, path .. ": No such file or directory (Modloader vfs)"
 	end
 	return setmetatable( { text = text, pos = 1 }, fileMethods )
 end
@@ -149,13 +149,13 @@ S.os = {
 S.preload = {}
 local stdlibs = { string = string, table = table, math = math, debug = debug, coroutine = coroutine, bit32 = bit32,
 	utf8 = utf8, io = S.io, os = S.os, _G = _G }
-local function shimRequire( name )
+local function modloaderRequire( name )
 	if stdlibs[name] ~= nil then
 		return stdlibs[name]
 	end
 	local loader = S.preload[name]
 	if loader == nil then
-		error( "module '" .. tostring( name ) .. "' not found (MacShim has no require)", 2 )
+		error( "module '" .. tostring( name ) .. "' not found (Modloader has no require)", 2 )
 	end
 	return loader( name )
 end
@@ -230,7 +230,7 @@ function rom.path.exists( path )
 end
 function rom.path.copy_file( src, dest )
 	S.log( "unsupported rom.path.copy_file", src )
-	return false, "MacShim can't copy files in-game"
+	return false, "Modloader can't copy files in-game"
 end
 function rom.path.get_files() return {} end
 function rom.path.get_directories() return {} end
@@ -275,7 +275,7 @@ function rom.data.register_plugin_file( name, path )
 	table.insert( S.registered.plugin, { name = name, path = normalize( path ) } )
 	return true
 end
--- Only used as keys for load_package_overrides_set (names, which the probe interns itself), so the name is enough.
+-- Only used as keys for load_package_overrides_set (names, which enginepatch interns itself), so the name is enough.
 function rom.data.get_hash_guid_from_string( name ) return name end
 S.packageOverrides = {}
 function rom.data.load_package_overrides_set( name, overrides )
@@ -339,14 +339,14 @@ do
 end
 
 -- Launcher settings (launcher/, README "Launcher"): a Lua file outside Content that the launcher app writes, at the
--- path install.sh apply puts in MacShimSettings. Read fresh each time, so a change applies without reinstalling:
+-- path install.sh apply puts in ModloaderSettings. Read fresh each time, so a change applies without reinstalling:
 --   return { startRegion = "Asphodel", config = { ["<plugin>.cfg"] = { ["section|key"] = value } } }
 -- config overrides config_values.lua when plugins load (so at launch); startRegion is read at each run start.
 function S.readSettings()
-	if MacShimSettings == nil then
+	if ModloaderSettings == nil then
 		return {}
 	end
-	local chunk = loadfile( MacShimSettings, "t", {} )
+	local chunk = loadfile( ModloaderSettings, "t", {} )
 	if chunk == nil then
 		return {}
 	end
@@ -360,7 +360,7 @@ end
 do
 	local settings = S.readSettings()
 	local overrides = settings.config
-	S.log( "launcher settings", MacShimSettings ~= nil and loadfile( MacShimSettings ) ~= nil and "found" or "none",
+	S.log( "launcher settings", ModloaderSettings ~= nil and loadfile( ModloaderSettings ) ~= nil and "found" or "none",
 		"startRegion", tostring( settings.startRegion ) )
 	if type( overrides ) == "table" then
 		for name, values in pairs( overrides ) do
@@ -416,7 +416,7 @@ function configFile:save() end
 function configFile:reload() end
 rom.config = { config_file = configFile }
 rom.toml = {}
-function rom.toml.decodeFromFile( path ) error( "MacShim has no toml: " .. tostring( path ) ) end
+function rom.toml.decodeFromFile( path ) error( "Modloader has no toml: " .. tostring( path ) ) end
 
 S.allLoaded = {}
 rom.mods = {}
@@ -424,7 +424,7 @@ rom.mods.loading_order = {}
 function rom.mods.on_all_mods_loaded( callback ) table.insert( S.allLoaded, callback ) end
 
 -- plugin_G, built the way Hell2Modding does (hades_lua.hpp): _G's keys that don't start with an uppercase letter,
--- plus rom. MacShim adds the io/os/require that Hell2Modding plugins get from a full Lua.
+-- plus rom. Modloader adds the io/os/require that Hell2Modding plugins get from a full Lua.
 local pluginG = {}
 for k, v in pairs( _G ) do
 	if type( k ) ~= "string" or not string.match( k, "^%u" ) then
@@ -434,7 +434,7 @@ end
 pluginG.rom = rom
 pluginG.io = S.io
 pluginG.os = S.os
-pluginG.require = shimRequire
+pluginG.require = modloaderRequire
 -- The game's print goes nowhere, and Zagreus' Journey prints its errors.
 pluginG.print = function( ... ) S.log( "print", ... ) end
 pluginG._G = pluginG
@@ -547,7 +547,7 @@ function S.PreImport( name )
 	fire( S.preImport, name, "pre" )
 end
 -- Packages. Hell2Modding's load_package_overrides_set makes the native sgg::GameAssetManager::LoadPackage load a
--- list in place of one package. On Mac the probe does the same (probe/intern_probe.c), from package_overrides.tsv,
+-- list in place of one package. On Mac enginepatch does the same (enginepatch/enginepatch.c), from package_overrides.tsv,
 -- which the offline build writes from S.packageOverrides. That covers every load, including the map group package the
 -- engine loads natively before building a map. Plugins that load a package by its plugins_data path get the bare name
 -- here; install.sh puts the file in Content/Packages.

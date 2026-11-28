@@ -1,7 +1,7 @@
 import Foundation
 
 /// Paths and status checks. The launcher does nothing itself that the repo's scripts don't already do: it runs
-/// play.sh, install.sh and tools/probe_launch.sh, and writes the settings file MacShim reads.
+/// play.sh, install.sh and tools/launch.sh, and writes the settings file Modloader reads.
 struct Paths {
     let repo: URL
     let home = FileManager.default.homeDirectoryForCurrentUser
@@ -14,7 +14,7 @@ struct Paths {
     /// Must match SETTINGS in install.sh.
     var settingsDir: URL { home.appending(path: "Library/Application Support/ZagreusJourneyMac") }
     var installState: URL { repo.appending(path: "install/state") }
-    var installBuild: URL { repo.appending(path: "install/build/MacShim/plugins.lua") }
+    var installBuild: URL { repo.appending(path: "install/build/Modloader/plugins.lua") }
 
     /// The repo holding play.sh and install.sh: ZJ_REPO, or the first folder above the app that has them.
     static func find() throws -> Paths {
@@ -71,7 +71,7 @@ struct LauncherError: LocalizedError {
 }
 
 enum Shell {
-    /// GUI apps start with a minimal PATH; the scripts need uv (install.sh) and the Xcode tools (build_probe.sh).
+    /// GUI apps start with a minimal PATH; the scripts need uv (install.sh) and the Xcode tools (build_enginepatch.sh).
     static var environment: [String: String] {
         var env = ProcessInfo.processInfo.environment
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -92,7 +92,7 @@ enum Shell {
         process.standardOutput = pipe
         process.standardError = pipe
         // play.sh leaves the game running with this pipe as its parent's output; the game itself writes to a log
-        // file (probe_launch.sh), so reading stops at bash's exit rather than the game's.
+        // file (launch.sh), so reading stops at bash's exit rather than the game's.
         let lines = LineBuffer(output)
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData

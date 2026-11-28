@@ -4,9 +4,9 @@ __pycache__/
 .DS_Store
 # Created by install.sh: the offline build, and the install's records (copies of game files, list of added files)
 install/
-# Probe build output and launch logs
-probe/build/
-probe/logs/
+# enginepatch build output and launch logs
+enginepatch/build/
+enginepatch/logs/
 # Launcher build output (launcher/build.sh)
 launcher/.build/
 launcher/ZJLauncher.app/

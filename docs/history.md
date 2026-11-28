@@ -78,3 +78,4 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - The offline install and runtime passes now use C LPeg 1.0.2 (14 s). Their output has the same content as with LuLPeg. Only list order differs, and it also differed between two LuLPeg builds.
   - The install pass's output is cached by an input fingerprint, so a rebuild with unchanged inputs takes about 10 s.
   - Full build: 3.5 min → 41 s.
+- **Renamed** for clarity: MacShim → **modloader** (`modloader/`, installed as `Content/Scripts/Modloader`, globals `Modloader*`, log prefix `ModloaderLog_`). The probe → **enginepatch** (`enginepatch/`, `enginepatch.dylib`, env `ENGINEPATCH_*`). `tools/probe_launch.sh` → `tools/launch.sh`. Entries above keep the old names.

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Launch Hades II directly (not through Steam) with the probe injected, wait for the main menu,
+# Launch Hades II directly (not through Steam) with enginepatch injected, wait for the main menu,
 # and leave it running. The game's entitlements allow DYLD_INSERT_LIBRARIES, so the install is untouched.
 # Usage:
-#   tools/probe_launch.sh start <observe|replace> <log-name> [game options]   # log: probe/logs/<log-name>.log
+#   tools/launch.sh start <observe|replace> <log-name> [game options]   # log: enginepatch/logs/<log-name>.log
 #     Game options are /Name=value engine options, added after the defaults below.
-#   MPS_AUDIO=1, MPS_SKIP_BANKS, MPS_SKIP_VOICE: audio probe settings (see probe/intern_probe.c).
-#   tools/probe_launch.sh quit
+#   ENGINEPATCH_AUDIO=1, ENGINEPATCH_SKIP_BANKS, ENGINEPATCH_SKIP_VOICE: audio diagnostics (see enginepatch/enginepatch.c).
+#   tools/launch.sh quit
 set -euo pipefail
 cd "$(dirname "$0")/.."
 GAME_LOG="$HOME/Library/Application Support/Supergiant Games/Hades II/Hades II.log"
 EXE="$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app/Contents/MacOS/Hades II"
-DYLIB="$PWD/probe/build/intern_probe.dylib"
+DYLIB="$PWD/enginepatch/build/enginepatch.dylib"
 # Engine memory pools the mod outgrows; Hell2Modding sets all three to 0 (no fixed pool) for the same reason.
 # Defaults: Lua 150 MB, FMOD 115 MB + 500 MB voice.
 DEFAULT_OPTIONS=(/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0)
@@ -29,12 +29,12 @@ case "${1:-}" in
     mode=$2 name=$3
     shift 3
     if pgrep -x "Hades II" >/dev/null; then echo "Hades II is already running." >&2; exit 1; fi
-    [ -f "$DYLIB" ] || { echo "build $DYLIB first (tools/build_probe.sh)" >&2; exit 1; }
-    log="$PWD/probe/logs/$name.log"
+    [ -f "$DYLIB" ] || { echo "build $DYLIB first (tools/build_enginepatch.sh)" >&2; exit 1; }
+    log="$PWD/enginepatch/logs/$name.log"
     rm -f "$log"
     t=$(date +%s)
-    DYLD_INSERT_LIBRARIES="$DYLIB" MPS_LOG="$log" MPS_INTERN_MODE="$mode" \
-      "$EXE" "${DEFAULT_OPTIONS[@]}" "$@" >"$PWD/probe/logs/$name.stdout.txt" 2>&1 &
+    DYLD_INSERT_LIBRARIES="$DYLIB" ENGINEPATCH_LOG="$log" ENGINEPATCH_INTERN_MODE="$mode" \
+      "$EXE" "${DEFAULT_OPTIONS[@]}" "$@" >"$PWD/enginepatch/logs/$name.stdout.txt" 2>&1 &
     for _ in $(seq 1 20); do
       sleep 1
       if [ "$(stat -f '%m' "$GAME_LOG")" -gt "$t" ] && grep -q 'Launch took' "$GAME_LOG"; then break; fi

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Install Zagreus' Journey through MacShim (docs/history.md, stage 7, is where this came from).
-#   1. Offline (desktop Lua 5.2, nothing in the game changes): build MacShim with the mod and its 13 dependencies,
+# Install Zagreus' Journey through Modloader (docs/history.md, stage 7, is where this came from).
+#   1. Offline (desktop Lua 5.2, nothing in the game changes): build Modloader with the mod and its 13 dependencies,
 #      run the mod's own first-time setup and every sjson hook (tools/offline.lua install), record its runtime reads
-#      (runtime), build the in-game MacShim folder, and load it once more with in-game file access (check).
+#      (runtime), build the in-game Modloader folder, and load it once more with in-game file access (check).
 #   2. Game install: link the mod's files and the copied Hades 1 files into Content, replace the hooked vanilla sjson
-#      files, add Content/Scripts/MacShim, apply the lovely patches and hook Main.lua/RoomLogic.lua (docs/history.md, stage 6).
+#      files, add Content/Scripts/Modloader, apply the lovely patches and hook Main.lua/RoomLogic.lua (docs/history.md, stage 6).
 # Usage: ./install.sh build | apply | revert | log
 set -euo pipefail
 
@@ -23,7 +23,7 @@ LPEG="$HERE/../LuLPeg/lulpeg.lua"
 # LuLPeg. ZJ_LPEG_SO= (empty) forces LuLPeg. The game always uses LuLPeg.
 LPEG_SO="${ZJ_LPEG_SO-$HERE/../lpeg-1.0.2/lpeg.so}"
 [[ -n "$LPEG_SO" && -f "$LPEG_SO" ]] || LPEG_SO=""
-SHIM_DIR="$CONTENT/Scripts/MacShim"
+MODLOADER_DIR="$CONTENT/Scripts/Modloader"
 # Written by the launcher app (launcher/): start region and mod settings. Outside Content, so it can change any time.
 SETTINGS="$HOME/Library/Application Support/ZagreusJourneyMac/settings.lua"
 # Latest Thunderstore versions (a mod manager installs the newest, not the listed minimum; docs/history.md, stage 7).
@@ -49,10 +49,10 @@ LOVELY=(
   "$DEPS"/zannc-KeepsakeExtender-2.0.4/plugins/lovely/*.toml
 )
 # Languages to install the mod's text for (space-separated; empty for none). Other languages keep vanilla text.
-# The mod's text overflows the engine's string-intern table unless the probe enlarges it, so launch with
-# ./play.sh (README "Pitfalls"). Only English has been tested with the probe.
+# The mod's text overflows the engine's string-intern table unless enginepatch enlarges it, so launch with
+# ./play.sh (README "Pitfalls"). Only English has been tested with enginepatch.
 read -ra TEXT_LANGS <<< "${ZJ_TEXT_LANGS-en}"
-# ZJ_TEXT_EXCLUDE: a grep -E regex of text placements to leave out (default: none). Without the probe, the most
+# ZJ_TEXT_EXCLUDE: a grep -E regex of text placements to leave out (default: none). Without enginepatch, the most
 # English that fits is '/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
 # (no dialogue, codex or help text), and even then a profile load hangs.
 ZJ_TEXT_EXCLUDE="${ZJ_TEXT_EXCLUDE-}"
@@ -82,30 +82,30 @@ add_line() {
   rm -f "$tmp"
 }
 
-build_shim() {
-  (cd "$HERE" && uv run -q tools/build_shim.py "$1" --root "$SHIM_DIR" --lpeg "$LPEG" "${@:2}" "${PLUGINS[@]}")
+build_modloader() {
+  (cd "$HERE" && uv run -q tools/build_modloader.py "$1" --root "$MODLOADER_DIR" --lpeg "$LPEG" "${@:2}" "${PLUGINS[@]}")
 }
 
 offline() {
-  ZJ_LPEG_SO="$LPEG_SO" "$LUA" "$HERE/tools/offline.lua" "$1" "$SHIM_DIR" "$2" "$BUILD/staging" "$H1" > "$BUILD/$1.log" 2>&1 \
+  ZJ_LPEG_SO="$LPEG_SO" "$LUA" "$HERE/tools/offline.lua" "$1" "$MODLOADER_DIR" "$2" "$BUILD/staging" "$H1" > "$BUILD/$1.log" 2>&1 \
     || { tail -20 "$BUILD/$1.log" >&2; echo "offline $1 pass failed, see $BUILD/$1.log" >&2; exit 1; }
   tail -1 "$BUILD/$1.log"
 }
 
-# The install pass (14 s with native LPeg, ~3 min without) depends only on: the install shim (MacShim, plugin code, LuLPeg, install config), the
+# The install pass (14 s with native LPeg, ~3 min without) depends only on: the install modloader (Modloader, plugin code, LuLPeg, install config), the
 # plugins' data folders, offline.lua, the Lua binary, and the vanilla Hades II / Hades 1 files it reads. If none of
 # those changed, reuse its output. Data folders and game files are fingerprinted by path, size and mtime; code by hash.
 # ZJ_NO_CACHE=1 always reruns it.
 install_pass_key() {
   local sources
-  sources="$("$LUA" -e "for _, d in pairs(dofile('$BUILD/install-shim/plugin_data_sources.lua')) do print(d) end" | sort)"
+  sources="$("$LUA" -e "for _, d in pairs(dofile('$BUILD/install-modloader/plugin_data_sources.lua')) do print(d) end" | sort)"
   {
-    (cd "$BUILD/install-shim" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256)
+    (cd "$BUILD/install-modloader" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256)
     shasum -a 256 "$HERE/tools/offline.lua" "$LUA" ${LPEG_SO:+"$LPEG_SO"}
     while read -r dir; do
       [[ -n "$dir" ]] && find "$dir" -type f -exec stat -f '%N %z %m' {} + | sort
     done <<< "$sources"
-    find "$CONTENT/Scripts" "$CONTENT/Game" "$H1/Content" -type f -not -path "$SHIM_DIR/*" -exec stat -f '%N %z %m' {} + | sort
+    find "$CONTENT/Scripts" "$CONTENT/Game" "$H1/Content" -type f -not -path "$MODLOADER_DIR/*" -exec stat -f '%N %z %m' {} + | sort
   } | shasum -a 256 | cut -d' ' -f1
 }
 
@@ -118,7 +118,7 @@ install_pass() {
     echo "install pass: reused (inputs unchanged; ZJ_NO_CACHE=1 reruns it)"
     return
   fi
-  offline install "$BUILD/install-shim"
+  offline install "$BUILD/install-modloader"
   rm -rf "$cache"
   mkdir -p "$cache"
   cp -Rc "$BUILD/staging" "$cache/staging"   # APFS clones: no extra disk space until one copy changes
@@ -139,19 +139,19 @@ return {
 	},
 }
 EOF
-  build_shim "$BUILD/install-shim" --config-values "$BUILD/install_config.lua"
+  build_modloader "$BUILD/install-modloader" --config-values "$BUILD/install_config.lua"
   install_pass
   # Audio (README "Engine facts"): the engine only loads voice banks named in Audio.sjson's Actors, so list the
   # mod's. And place the Hades OST mod's bank, which it loads from its plugins_data with rom.audio.load_bank;
-  # MacShim serves load_bank by loading the same-named bank from Content/Audio/Desktop.
+  # Modloader serves load_bank by loading the same-named bank from Content/Audio/Desktop.
   (cd "$HERE" && uv run -q tools/add_voice_actors.py "$CONTENT/Game/Audio.sjson" "$BUILD/staging/placements.tsv" \
     "$BUILD/staging/Content/Game/Audio.sjson")
   printf 'replace\t%s\t%s\n' "$BUILD/staging/Content/Game/Audio.sjson" "Game/Audio.sjson" >> "$BUILD/staging/placements.tsv"
   for bank in "$DEPS"/NikkelM-Hades_OST_for_the_Music_Maker-*/plugins_data/Audio/*.bank; do
     printf 'add\t%s\t%s\n' "$bank" "Audio/Desktop/$(basename "$bank")" >> "$BUILD/staging/placements.tsv"
   done
-  offline runtime "$BUILD/install-shim"
-  # The mod records "install screen shown" in cache/hiddenConfig.sjson, but MacShim can't write files in the game and
+  offline runtime "$BUILD/install-modloader"
+  # The mod records "install screen shown" in cache/hiddenConfig.sjson, but Modloader can't write files in the game and
   # the game restarts Lua on each return to the hub, so the screen would show every time. Mark it shown here; the
   # failure screens still open (they also trigger on IsValidInstallation=false), and this script reports validity.
   hidden="$BUILD/staging/root/plugins_data/NikkelM-Zagreus_Journey/cache/hiddenConfig.sjson"
@@ -161,22 +161,22 @@ EOF
   # cache/sjsonLoads.sjson) need the mod's cache files too, so serve all of them.
   cp "$BUILD/staging/runtime_reads.txt" "$BUILD/staging/vfs_list.txt"
   (cd "$BUILD/staging/root" && find plugins_data -path '*/cache/*' -type f) | while read -r rel; do
-    printf '%s\t%s\n' "$SHIM_DIR/$rel" "$BUILD/staging/root/$rel"
+    printf '%s\t%s\n' "$MODLOADER_DIR/$rel" "$BUILD/staging/root/$rel"
   done | grep -vxFf "$BUILD/staging/runtime_reads.txt" >> "$BUILD/staging/vfs_list.txt" || true
-  build_shim "$BUILD/MacShim" --config-values "$BUILD/staging/config_values.lua" \
+  build_modloader "$BUILD/Modloader" --config-values "$BUILD/staging/config_values.lua" \
     --vfs-list "$BUILD/staging/vfs_list.txt" --exists-list "$BUILD/staging/exists.txt" \
     --extra "$BUILD/staging/package_overrides.tsv" --extra "$BUILD/staging/decoded_index.lua" \
     --decoded-dir "$BUILD/staging/decoded"
-  rm -f "$BUILD/MacShim/plugin_data_sources.lua"
-  offline check "$BUILD/MacShim"
-  echo "Built $BUILD/MacShim; $(wc -l < "$BUILD/staging/placements.tsv") files to place in Content."
+  rm -f "$BUILD/Modloader/plugin_data_sources.lua"
+  offline check "$BUILD/Modloader"
+  echo "Built $BUILD/Modloader; $(wc -l < "$BUILD/staging/placements.tsv") files to place in Content."
 }
 
 apply() {
   require_not_running
   [[ -d "$STATE" ]] && { echo "Already applied (state dir exists). Run revert first." >&2; exit 1; }
-  [[ -e "$SHIM_DIR" ]] && { echo "Refusing to overwrite $SHIM_DIR" >&2; exit 1; }
-  [[ -f "$BUILD/MacShim/plugins.lua" && -f "$BUILD/staging/placements.tsv" ]] || { echo "Run ./install.sh build first." >&2; exit 1; }
+  [[ -e "$MODLOADER_DIR" ]] && { echo "Refusing to overwrite $MODLOADER_DIR" >&2; exit 1; }
+  [[ -f "$BUILD/Modloader/plugins.lua" && -f "$BUILD/staging/placements.tsv" ]] || { echo "Run ./install.sh build first." >&2; exit 1; }
 
   local backup="$HERE/../save-backups/hades2-$(date +%Y%m%d-%H%M%S)-pre-install"
   mkdir -p "$backup"
@@ -187,7 +187,7 @@ apply() {
   for f in "${MODIFIED[@]}"; do
     cp -p "$CONTENT/Scripts/$f" "$STATE/orig/Scripts/$f"
   done
-  echo "$SHIM_DIR" > "$STATE/shim-dir.txt"
+  echo "$MODLOADER_DIR" > "$STATE/modloader-dir.txt"
 
   grep -vE $'\tGame/Text/' "$BUILD/staging/placements.tsv" > "$STATE/placements.tsv" || true
   local lang
@@ -197,24 +197,24 @@ apply() {
   done
   echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${ZJ_TEXT_LANGS-en})"
   (cd "$HERE" && uv run -q tools/place_files.py apply "$STATE/placements.tsv" "$CONTENT" "$STATE/placed")
-  cp -Rp "$BUILD/MacShim" "$SHIM_DIR"
+  cp -Rp "$BUILD/Modloader" "$MODLOADER_DIR"
   (cd "$HERE" && uv run -q tools/apply_lovely.py "$CONTENT/Scripts" "${LOVELY[@]}")
 
   # Hell2Modding loads plugins just before Main.lua runs, then fires pre-import for it.
   add_line top "$CONTENT/Scripts/Main.lua" \
-    "MacShimRoot = \"$SHIM_DIR\"; MacShimSettings = \"$SETTINGS\"; local macShimOk, macShimErr = pcall( function() assert( loadfile( MacShimRoot .. \"/macshim.lua\" ) )(); MacShim.Start() end ); MacShimBootError = not macShimOk and tostring( macShimErr ) or nil"
-  add_line bottom "$CONTENT/Scripts/Main.lua" 'if MacShim then MacShim.PostImport( "Main.lua" ) end'
-  add_line top "$CONTENT/Scripts/RoomLogic.lua" 'if MacShim then MacShim.PreImport( "RoomLogic.lua" ) end'
+    "ModloaderRoot = \"$MODLOADER_DIR\"; ModloaderSettings = \"$SETTINGS\"; local modloaderOk, modloaderErr = pcall( function() assert( loadfile( ModloaderRoot .. \"/modloader.lua\" ) )(); Modloader.Start() end ); ModloaderBootError = not modloaderOk and tostring( modloaderErr ) or nil"
+  add_line bottom "$CONTENT/Scripts/Main.lua" 'if Modloader then Modloader.PostImport( "Main.lua" ) end'
+  add_line top "$CONTENT/Scripts/RoomLogic.lua" 'if Modloader then Modloader.PreImport( "RoomLogic.lua" ) end'
   add_line bottom "$CONTENT/Scripts/RoomLogic.lua" \
-    'if MacShimBootError then LoadPackages({ Name = "MacPortSpikeLog_shim_boot_failed_" .. string.gsub( string.sub( MacShimBootError, 1, 150 ), "[^%w%-]", "_" ), IgnoreAssert = true }) end; if MacShim then MacShim.PostImport( "RoomLogic.lua" ) end'
-  echo "Applied. Modified Scripts: ${MODIFIED[*]}. Added: $SHIM_DIR and the files in $STATE/placed/added.txt."
+    'if ModloaderBootError then LoadPackages({ Name = "ModloaderLog_boot_failed_" .. string.gsub( string.sub( ModloaderBootError, 1, 150 ), "[^%w%-]", "_" ), IgnoreAssert = true }) end; if Modloader then Modloader.PostImport( "RoomLogic.lua" ) end'
+  echo "Applied. Modified Scripts: ${MODIFIED[*]}. Added: $MODLOADER_DIR and the files in $STATE/placed/added.txt."
 }
 
 revert() {
   require_not_running
   [[ -d "$STATE" ]] || { echo "Nothing to revert." >&2; exit 1; }
-  if [[ -f "$STATE/shim-dir.txt" && "$(cat "$STATE/shim-dir.txt")" == "$CONTENT/Scripts/MacShim" ]]; then
-    rm -rf "$CONTENT/Scripts/MacShim"
+  if [[ -f "$STATE/modloader-dir.txt" && "$(cat "$STATE/modloader-dir.txt")" == "$CONTENT/Scripts/Modloader" ]]; then
+    rm -rf "$CONTENT/Scripts/Modloader"
   fi
   (cd "$HERE" && uv run -q tools/place_files.py revert "$CONTENT" "$STATE/placed")
   for f in "${MODIFIED[@]}"; do

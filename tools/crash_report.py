@@ -7,7 +7,7 @@
 
 """
 Summarise the newest Hades II crash: the macOS crash report (.ips, symbolicated, since the game ships with symbols),
-the room being entered (game log), and the tail of the probe log of the run that crashed.
+the room being entered (game log), and the tail of the enginepatch log of the run that crashed.
 
 Usage:
     uv run tools/crash_report.py [--frames 15]
@@ -30,7 +30,7 @@ logger.add(
 
 REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
 GAME_LOG = Path.home() / "Library/Application Support/Supergiant Games/Hades II/Hades II.log"
-PROBE_LOGS = Path(__file__).resolve().parent.parent / "probe/logs"
+ENGINEPATCH_LOGS = Path(__file__).resolve().parent.parent / "enginepatch/logs"
 
 
 @dataclass
@@ -78,12 +78,12 @@ def game_log_context(lines: int) -> list[str]:
         return []
     text = GAME_LOG.read_text(errors="replace").splitlines()
     rooms = [line for line in text if "World::Begin()" in line]
-    errors = [line for line in text if re.search(r"Script error|Lua error|Assert|MacPortSpikeLog_shim_boot", line)]
+    errors = [line for line in text if re.search(r"Script error|Lua error|Assert|ModloaderLog_boot", line)]
     return rooms[-3:] + ["…errors:"] + errors[-5:] + ["…last lines:"] + text[-lines:]
 
 
-def newest_probe_log() -> Path | None:
-    logs = [p for p in PROBE_LOGS.glob("*.log")]
+def newest_enginepatch_log() -> Path | None:
+    logs = [p for p in ENGINEPATCH_LOGS.glob("*.log")]
     return max(logs, key=lambda p: p.stat().st_mtime, default=None)
 
 
@@ -105,10 +105,10 @@ def main() -> None:
     for line in game_log_context(8):
         print("  " + line[:220])
 
-    probe = newest_probe_log()
-    if probe is not None:
-        print(f"\n== probe log {probe}")
-        lines = probe.read_text(errors="replace").splitlines()
+    log = newest_enginepatch_log()
+    if log is not None:
+        print(f"\n== enginepatch log {log}")
+        lines = log.read_text(errors="replace").splitlines()
         notable = [line for line in lines if not re.match(r"\s*[\d.]+ items ", line)]
         for line in notable[-12:]:
             print("  " + line)

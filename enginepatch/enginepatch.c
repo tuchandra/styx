@@ -1,21 +1,21 @@
-// Stage 8 probe: watch and optionally enlarge the engine's string-intern table, from a dylib loaded with
+// enginepatch (was "the probe", docs/history.md stage 8): watch and optionally enlarge the engine's string-intern table, from a dylib loaded with
 // DYLD_INSERT_LIBRARIES. The game's entitlements allow that (allow-dyld-environment-variables,
 // disable-library-validation, allow-unsigned-executable-memory), so the install itself is untouched.
 //
 // Env:
-//   MPS_LOG          log file path (required; nothing happens without it)
-//   MPS_INTERN_MODE  "observe" (default): log the table's fill level.
+//   ENGINEPATCH_LOG          log file path (required; nothing happens without it)
+//   ENGINEPATCH_INTERN_MODE  "observe" (default): log the table's fill level.
 //                    "replace": also redirect sgg::HashGuid::StringIntern and ::Lookup to tables 8x larger
 //                    (2,097,152 slots, 64 MB of strings), like Hell2Modding's hook_sgg_HashGuid_StringIntern.
-//   MPS_AUDIO=1      also log every sgg::AudioManager::LoadVoiceBank / LoadBank call (through trampolines that call
+//   ENGINEPATCH_AUDIO=1      also log every sgg::AudioManager::LoadVoiceBank / LoadBank call (through trampolines that call
 //                    the originals) and dump the voice-bank actor list (AudioData::Data mActors) once it's filled.
-//   MPS_SKIP_BANKS / MPS_SKIP_VOICE   comma-separated names (a trailing * matches a prefix): with MPS_AUDIO=1, those
+//   ENGINEPATCH_SKIP_BANKS / ENGINEPATCH_SKIP_VOICE   comma-separated names (a trailing * matches a prefix): with ENGINEPATCH_AUDIO=1, those
 //                    LoadBank / LoadVoiceBank calls are logged and skipped, to bisect which load breaks FMOD.
 //
 // Always on: FMOD::Studio::System::getEvent is interposed (dyld __interpose) so "event:{guid}" becomes "{guid}". The
 // engine prefixes every sound name with "event:", and FMOD only parses a bare "{guid}" as an ID, so the mod's music
 // (its tracks are named by GUID) silently failed to play. Hell2Modding's hook_fmodstudio_getevent does the same.
-// Failed lookups are logged; with MPS_AUDIO=1, every GUID lookup is.
+// Failed lookups are logged; with ENGINEPATCH_AUDIO=1, every GUID lookup is.
 //
 // Always on: sgg::Obstacle::UpdateSortScore gets a bigger stack frame. It walks an obstacle's tree of attached
 // obstacles with a 64-entry pending list on the stack and no bounds check; Hades 1's Asphodel rooms (X_Intro first)
@@ -30,7 +30,7 @@
 //
 // Always on: sgg::GameAssetManager::LoadPackage is hooked to apply the mod's rom.data.load_package_overrides_set
 // lists, as Hell2Modding's hook_LoadPackage does: loading a listed package loads the whole list in its place. The lists
-// come from Content/Scripts/MacShim/package_overrides.tsv (written by the offline build). This is how each region's map
+// come from Content/Scripts/Modloader/package_overrides.tsv (written by the offline build). This is how each region's map
 // group package brings in Hades 1's effects (ModsNikkelMHadesBiomesFxOriginal) and the other shared packages.
 //
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
@@ -227,7 +227,7 @@ static void install_sort_score_fix(void) {
           ok ? "patched" : "FAILED");
 }
 
-// ---- audio probe ----
+// ---- audio diagnostics ----
 
 // Copy the first 4 instructions of fn (they must be position-independent) and jump back to fn + 16.
 static void *make_trampoline(uintptr_t fn) {
@@ -309,7 +309,7 @@ static int env_matches(const char *var, const char *name, size_t n) {
 }
 
 static void my_load_voice_bank(const char *name, uint32_t group) {
-    if (name && env_matches("MPS_SKIP_VOICE", name, strlen(name))) {
+    if (name && env_matches("ENGINEPATCH_SKIP_VOICE", name, strlen(name))) {
         logf_("audio: SKIPPED LoadVoiceBank(\"%s\")", name);
         return;
     }
@@ -319,7 +319,7 @@ static void my_load_voice_bank(const char *name, uint32_t group) {
 }
 
 static void my_load_bank(const char *data, size_t size, uint32_t group) {
-    if (env_matches("MPS_SKIP_BANKS", data, size)) {
+    if (env_matches("ENGINEPATCH_SKIP_BANKS", data, size)) {
         logf_("audio: SKIPPED LoadBank(\"%.*s\")", (int)size, data);
         return;
     }
@@ -382,12 +382,12 @@ static void my_load_package(void *self, uint32_t name, uint32_t group) {
     gOrigLoadPackage(self, name, group);
 }
 
-// <app>/Contents/MacOS/<exe> -> <app>/Contents/Resources/Content/Scripts/MacShim/package_overrides.tsv
+// <app>/Contents/MacOS/<exe> -> <app>/Contents/Resources/Content/Scripts/Modloader/package_overrides.tsv
 static int read_package_overrides(void) {
     char path[1200];
     char *macos = strstr(gImagePath, "/Contents/MacOS/");
     if (!macos) return 0;
-    snprintf(path, sizeof path, "%.*s/Contents/Resources/Content/Scripts/MacShim/package_overrides.tsv",
+    snprintf(path, sizeof path, "%.*s/Contents/Resources/Content/Scripts/Modloader/package_overrides.tsv",
              (int)(macos - gImagePath), gImagePath);
     FILE *f = fopen(path, "r");
     if (!f) {
@@ -420,7 +420,7 @@ static void install_package_overrides(void) {
     logf_("package overrides: LoadPackage hooked");
 }
 
-static void install_audio_probe(void) {
+static void install_audio_diagnostics(void) {
     gOrigLoadVoiceBank = (LoadVoiceBankFn)make_trampoline((uintptr_t)G(kLoadVoiceBank));
     gOrigLoadBank = (LoadBankFn)make_trampoline((uintptr_t)G(kLoadBank));
     if (!gOrigLoadVoiceBank || !gOrigLoadBank) return;
@@ -463,7 +463,7 @@ static void *observe(void *arg) {
     uint32_t last_items = UINT32_MAX;
     int last_pool = -1, last_audio = -1, last_voice = -1;
     int last_actors = -1, actors_stable = 0;
-    int audio = getenv("MPS_AUDIO") != NULL;
+    int audio = getenv("ENGINEPATCH_AUDIO") != NULL;
     unsigned quiet = 0;
     for (;;) {
         int pool = *(volatile int32_t *)G(kLuaMemoryPoolSize);
@@ -514,7 +514,7 @@ static int find_game_image(void) {
         for (uint32_t c = 0; c < mh->ncmds; c++, lc = (const void *)((const char *)lc + lc->cmdsize)) {
             if (lc->cmd != LC_UUID) continue;
             if (memcmp(((const struct uuid_command *)lc)->uuid, kExpectedUUID, 16) != 0) {
-                logf_("game binary UUID doesn't match this probe's build; doing nothing");
+                logf_("game binary UUID doesn't match this enginepatch build; doing nothing");
                 return 0;
             }
             gSlide = _dyld_get_image_vmaddr_slide(i);
@@ -537,7 +537,7 @@ static int get_event_bare_guid(const void *system, const char *path, void **desc
     int result = fmod_get_event(system, name, description);
     if (result != 0)
         logf_("getEvent %s: FMOD error %d", path, result);
-    else if (name != path && getenv("MPS_AUDIO"))
+    else if (name != path && getenv("ENGINEPATCH_AUDIO"))
         logf_("getEvent %s -> %s", path, name);
     return result;
 }
@@ -547,14 +547,14 @@ __attribute__((used, section("__DATA,__interpose"))) static const struct {
 } kInterposeGetEvent = {(const void *)get_event_bare_guid, (const void *)fmod_get_event};
 
 __attribute__((constructor)) static void init(void) {
-    const char *path = getenv("MPS_LOG");
+    const char *path = getenv("ENGINEPATCH_LOG");
     if (!path) return;
     clock_gettime(CLOCK_MONOTONIC, &gStart);
     gLog = fopen(path, "a");
-    const char *mode = getenv("MPS_INTERN_MODE");
+    const char *mode = getenv("ENGINEPATCH_INTERN_MODE");
     if (!mode) mode = "observe";
-    logf_("intern_probe loaded, pid %d, mode %s", getpid(), mode);
-    // Don't pass the probe on to child processes.
+    logf_("enginepatch loaded, pid %d, mode %s", getpid(), mode);
+    // Don't pass enginepatch on to child processes.
     unsetenv("DYLD_INSERT_LIBRARIES");
     if (!find_game_image()) return;
     logf_("at load: sInitialized %u, items %u, bytes %u", *(uint8_t *)G(kInitialized), *(uint32_t *)G(kItemCount),
@@ -563,7 +563,7 @@ __attribute__((constructor)) static void init(void) {
     install_is_obscuring_guard();
     install_package_overrides();
     if (strcmp(mode, "replace") == 0) gReplaced = install_replacement();
-    if (getenv("MPS_AUDIO")) install_audio_probe();
+    if (getenv("ENGINEPATCH_AUDIO")) install_audio_diagnostics();
     pthread_t t;
     pthread_create(&t, NULL, observe, NULL);
     pthread_detach(t);

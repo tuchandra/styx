@@ -6,8 +6,8 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 
 - `../Hades-II-HadesBiomes/` — Zagreus' Journey source (PC mod, needs Hell2Modding). Prebuilt packages and maps are in `data/Content/`. The `.git` is 9 GB.
 - `../thunderstore-deps/` — the mod's dependencies, latest Thunderstore versions (docs/history.md, stage 7). Downloaded code: read it, pass paths as arguments, don't run tools from inside it.
-- `../Hell2Modding/`, `../ReturnOfModdingBase/` (pin `6933605`), `../lovely-lib/` (pin `19f5a98`) — the native loader's source, the reference for what MacShim mimics.
-- `../LuLPeg/` (`f07f5be`) — pure Lua LPeg, bundled into MacShim.
+- `../Hell2Modding/`, `../ReturnOfModdingBase/` (pin `6933605`), `../lovely-lib/` (pin `19f5a98`) — the native loader's source, the reference for what the modloader mimics.
+- `../LuLPeg/` (`f07f5be`) — pure Lua LPeg, bundled into the modloader.
 - `../lpeg-1.0.2/` — C LPeg built for Lua 5.2 (`lpeg.so`); the offline build passes use it when present (README, "Build speed").
 - `../hades2-mac-mods/` — separate patcher that edits vanilla Hades II Lua (`tools/apply-mod.py`, `damage_meter` is enabled). Its `vanilla-backup/` and `tools/restore-vanilla.sh` restore vanilla `Scripts/` and `Game/`.
 - `../save-backups/` — timestamped copies of Hades II saves. `./install.sh apply` and each launcher Play add one automatically.
@@ -19,13 +19,13 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 - Hades II executable: `.../Hades II.app/Contents/MacOS/Hades II` (arm64, has symbols)
 - Hades 1 content: `~/Library/Application Support/Steam/steamapps/common/Hades/Game.macOS.app/Contents/Resources/Content`
 - Hades II saves: `~/Library/Application Support/Supergiant Games/Hades II` (Steam Cloud synced)
-- Hades II log (engine + package loads, missing files, Lua errors): `<saves dir>/Hades II.log`. Release builds stub out Lua `DebugPrint`, even with `/VerboseScriptLogging=true`. To log from Lua, call `LoadPackages({ Name = "MacPortSpikeLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open (MacShim's `S.log` does this).
+- Hades II log (engine + package loads, missing files, Lua errors): `<saves dir>/Hades II.log`. Release builds stub out Lua `DebugPrint`, even with `/VerboseScriptLogging=true`. To log from Lua, call `LoadPackages({ Name = "ModloaderLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open (the modloader's `S.log` does this).
 
 ## Testing
 
-- The launcher app (`launcher/`, README "Play") is a front end for the same scripts, plus a settings file outside Content (`~/Library/Application Support/ZagreusJourneyMac/settings.lua`) that MacShim reads; writing it isn't a game-file change. Don't open the app while the user is playing: it takes focus.
-- Claude may launch and quit the game for load tests. With the mod installed: `./play.sh` or `tools/probe_launch.sh start replace <log-name>` (adds the probe and `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`; a Steam launch hangs), and `tools/probe_launch.sh quit`. `tools/launch_check.sh` (Steam) is for vanilla installs only. Gameplay is the user's.
-- Rebuild the probe only with `tools/build_probe.sh` (never overwrite the loaded dylib in place).
+- The launcher app (`launcher/`, README "Play") is a front end for the same scripts, plus a settings file outside Content (`~/Library/Application Support/ZagreusJourneyMac/settings.lua`) that the modloader reads; writing it isn't a game-file change. Don't open the app while the user is playing: it takes focus.
+- Claude may launch and quit the game for load tests. With the mod installed: `./play.sh` or `tools/launch.sh start replace <log-name>` (adds enginepatch and `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`; a Steam launch hangs), and `tools/launch.sh quit`. `tools/launch_check.sh` (Steam) is for vanilla installs only. Gameplay is the user's.
+- Rebuild enginepatch only with `tools/build_enginepatch.sh` (never overwrite the loaded dylib in place).
 - Profile loads: when the user allows it, Claude may click PLAY → a profile (Profile3 for load tests; Profile4 is the user's test slot) (`tools/click.c`; README Pitfalls, "Driving the game"). Only when the user isn't using the computer: screenshot first (`screencapture -x`), and ask if another app is in front.
 - A load test passes only when the engine logs `Launch took`. The Lua side can finish while the engine hangs afterwards.
 - In this shell `ls` is `eza`, where `-t` takes an argument: use `command ls -t` to sort by time.

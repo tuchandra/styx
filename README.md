@@ -17,14 +17,14 @@ How we got here: [docs/history.md](docs/history.md).
 - **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
-- **A few Zagreus voice lines are missing** (FMOD error 74 in the probe log, `ZagreusField_*`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`, e.g. Melinoë and Odysseus) also log error 74, but they have no recording on PC either: the cue names only key the text.
+- **A few Zagreus voice lines are missing** (FMOD error 74 in the enginepatch log, `ZagreusField_*`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`, e.g. Melinoë and Odysseus) also log error 74, but they have no recording on PC either: the cue names only key the text.
 
 **Untested:** the launcher's start region and mod settings, other weapons and keepsakes in these regions, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
 
 ## Play
 
 **With the launcher app:** `launcher/build.sh` once (or after changing it), then `open launcher/ZJLauncher.app`. Keep the app inside this repo: it finds the scripts by walking up from its own location.
-- **Play** backs up the saves, then runs `play.sh`. **Close game** runs `tools/probe_launch.sh quit`.
+- **Play** backs up the saves, then runs `play.sh`. **Close game** runs `tools/launch.sh quit`.
 - **Next run starts in** Tartarus, Asphodel, Elysium or Styx (see [Settings](#changing-the-mods-settings)).
 - **Mod settings**: the toggles from the mod's config.
 - **Install**: build and install, rebuild and reinstall, or remove (`install.sh`). The output appears in the log box.
@@ -35,11 +35,11 @@ How we got here: [docs/history.md](docs/history.md).
 ./play.sh
 ```
 
-`play.sh` starts Hades II with the probe and the memory options, and returns once the main menu is up. Pick PLAY → your profile. Quit from the game's menu, or with `tools/probe_launch.sh quit`, which force-quits after 15 s.
+`play.sh` starts Hades II with enginepatch and the memory options, and returns once the main menu is up. Pick PLAY → your profile. Quit from the game's menu, or with `tools/launch.sh quit`, which force-quits after 15 s.
 
 **Never launch from Steam while the mod is installed.** It hangs on the title screen. See [Pitfalls](#pitfalls-traps-and-quirks).
 
-`MPS_AUDIO=1 ./play.sh` also logs every sound bank and voice bank load, and every FMOD event looked up by GUID. The logs go to `probe/logs/play-<timestamp>.log`.
+`ENGINEPATCH_AUDIO=1 ./play.sh` also logs every sound bank and voice bank load, and every FMOD event looked up by GUID. The logs go to `enginepatch/logs/play-<timestamp>.log`.
 
 ## Install from scratch
 
@@ -58,16 +58,16 @@ How we got here: [docs/history.md](docs/history.md).
 ```
 ./install.sh build     # offline, ~40 s (~3.5 min without native LPeg); changes nothing in the game
 ./install.sh apply     # backs up saves, then installs into the game's Content folder
-./play.sh             # builds the probe dylib on first use
+./play.sh             # builds the enginepatch dylib on first use
 ```
 
 **To uninstall:** `./install.sh revert`. Mind the run-checkpoint rule under Pitfalls first.
 
-**To rebuild** (after changing MacShim, the mod or its dependencies): `./install.sh revert`, then `build`, then `apply`. The build reads the game's own files, so it refuses to run while the mod is applied.
+**To rebuild** (after changing the modloader, the mod or its dependencies): `./install.sh revert`, then `build`, then `apply`. The build reads the game's own files, so it refuses to run while the mod is applied.
 
 **Build speed:**
 - **Native LPeg.** About 96% of the install pass was LuLPeg, the pure-Lua parser. With `../lpeg-1.0.2/lpeg.so` present, the install and runtime passes use the C library instead (183 s → 14 s). The game and the check pass still use LuLPeg. `ZJ_LPEG_SO=` (empty) forces LuLPeg.
-- **Install-pass cache.** If the pass's inputs are unchanged, its output is reused from `install/cache/install-pass/`, and a build takes about 10 seconds. The inputs are the install shim, the plugins' data folders, `offline.lua`, the Lua binary, LPeg, and the Hades II / Hades 1 files it reads. `ZJ_NO_CACHE=1` reruns it.
+- **Install-pass cache.** If the pass's inputs are unchanged, its output is reused from `install/cache/install-pass/`, and a build takes about 10 seconds. The inputs are the install pass's modloader build, the plugins' data folders, `offline.lua`, the Lua binary, LPeg, and the Hades II / Hades 1 files it reads. `ZJ_NO_CACHE=1` reruns it.
 
 ## How it works
 
@@ -76,15 +76,15 @@ Three pieces stand in for Hell2Modding.
 1. **The offline build** (`./install.sh build`, `tools/offline.lua`). Desktop Lua 5.2 runs the game's real scripts with the mod loaded, just as Hell2Modding would on first launch:
    - The mod's first-time setup copies the Hades 1 files it needs.
    - Every `sjson.hook` the mod and its dependencies register runs against the vanilla data file; the hooked result becomes a replacement file.
-   - A second pass records what the mod reads at runtime: files, existence checks and sjson decodes. MacShim serves these in-game, because the game's Lua has no `io`.
+   - A second pass records what the mod reads at runtime: files, existence checks and sjson decodes. The modloader serves these in-game, because the game's Lua has no `io`.
    - A last pass loads the finished bundle with only in-game file access, to check it.
 2. **The install** (`./install.sh apply`):
    - It hard-links the mod's files and the copied Hades 1 files into the game's `Content` folder (about 1,400 files, no extra disk) and swaps in the hooked data files.
-   - It adds `Content/Scripts/MacShim/`, applies the Lovely patches (source edits to 8 game scripts) and adds one hook line each to the top and bottom of `Main.lua` and `RoomLogic.lua`.
+   - It adds `Content/Scripts/Modloader/`, applies the Lovely patches (source edits to 8 game scripts) and adds one hook line each to the top and bottom of `Main.lua` and `RoomLogic.lua`.
    - It records the originals, so `revert` restores everything.
 3. **At launch** (`./play.sh`):
-   - **MacShim** (`shim/macshim.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
-   - **The probe** (`probe/intern_probe.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
+   - **The modloader** (`modloader/modloader.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
+   - **enginepatch** (`enginepatch/enginepatch.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
      - it replaces the engine's string table with one 8× larger;
      - it fixes FMOD lookups by GUID;
      - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it;
@@ -96,23 +96,23 @@ Three pieces stand in for Hell2Modding.
 
 | The mod uses (Hell2Modding) | Mac equivalent | Status |
 |---|---|---|
-| Plugin loading, `rom.mods`, `_PLUGIN`, `rom.on_import` | MacShim | Works |
-| ModUtil, ENVY, ReLoad, Chalk, DemonDaemon, SJSON | Run unchanged under MacShim | Works |
+| Plugin loading, `rom.mods`, `_PLUGIN`, `rom.on_import` | The modloader | Works |
+| ModUtil, ENVY, ReLoad, Chalk, DemonDaemon, SJSON | Run unchanged under the modloader | Works |
 | `sjson.hook` (`on_sjson_read_as_string`) | Run offline; the results replace the vanilla files | Works |
 | First-time setup (copies Hades 1 files) | Run offline; the copies become hard links in `Content` | Works |
 | `register_sjson_file`, `register_plugin_file` | Files placed in `Content`; the engine scans its folders | Works |
-| `load_package_overrides_set` (native `LoadPackage` hook) | Probe hooks the same function; the lists come from `package_overrides.tsv` (offline build) | Works |
-| `Obstacle::IsObscuring` null-animation guard | Probe, same guard | Works |
+| `load_package_overrides_set` (native `LoadPackage` hook) | enginepatch hooks the same function; the lists come from `package_overrides.tsv` (offline build) | Works |
+| `Obstacle::IsObscuring` null-animation guard | enginepatch, same guard | Works |
 | Lovely patches | `tools/apply_lovely.py` on the script files | Works |
 | `io` reads at runtime | Recorded files, existence index, decode cache | Works |
-| String-intern table 8× larger | Probe, `replace` mode | Works |
+| String-intern table 8× larger | enginepatch, `replace` mode | Works |
 | Lua and FMOD memory pools set to 0 | Engine command-line options | Works |
 | Voice banks load without an actor check | Actors added to `Game/Audio.sjson` (`tools/add_voice_actors.py`) | Works |
-| `rom.audio.load_bank` | MacShim loads a package of the same name, which also loads `Audio/Desktop/<name>.bank` | Works |
-| FMOD `getEvent` hook (GUID events) | dyld `__interpose` in the probe | Works |
-| (Windows doesn't crash here) | Probe patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Works |
+| `rom.audio.load_bank` | The modloader loads a package of the same name, which also loads `Audio/Desktop/<name>.bank` | Works |
+| FMOD `getEvent` hook (GUID events) | dyld `__interpose` in enginepatch | Works |
+| (Windows doesn't crash here) | enginepatch patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Works |
 | `rom.tethers.add` | None; logged and skipped | **Missing** |
-| ImGui settings overlay | The launcher app writes a settings file MacShim reads at launch | Not yet tested in-game |
+| ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Not yet tested in-game |
 
 ## Changing the mod's settings
 
@@ -123,27 +123,27 @@ The settings are the ones in `../Hades-II-HadesBiomes/src/config.lua`:
 - Cheats: unlock incantations, cosmetics or keepsakes.
 - Debugging.
 
-The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `install.sh apply` puts its path in `MacShimSettings` on the `Main.lua` hook line.
+The build's values (all defaults) are in `Content/Scripts/Modloader/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `install.sh apply` puts its path in `ModloaderSettings` on the `Main.lua` hook line.
 - **Mod settings** in it override `config_values.lua` when the plugins load, so they take effect at the next launch. They're all read by the mod's Lua at runtime, so no rebuild is needed. The launcher leaves out the debugging section and the fresh-file speedrun option (it can break a real save's progression).
-- **`startRegion`** is read at every run start. MacShim wraps `StartNewRun`: when the mod's Crossroads door starts a run (`StartingBiome = "Tartarus"`, no room name or bounty), it switches `StartingBiome` and marks the earlier regions as reached (`EnteredBiomes`, `BiomesReached`). This is how the mod's own debug region trials do it (`BountyData.lua`, `…BasePackageBountyBiome*`). The run starts with no boons. Vanilla runs, bounties and the fresh-file run aren't touched.
+- **`startRegion`** is read at every run start. The modloader wraps `StartNewRun`: when the mod's Crossroads door starts a run (`StartingBiome = "Tartarus"`, no room name or bounty), it switches `StartingBiome` and marks the earlier regions as reached (`EnteredBiomes`, `BiomesReached`). This is how the mod's own debug region trials do it (`BountyData.lua`, `…BasePackageBountyBiome*`). The run starts with no boons. Vanilla runs, bounties and the fresh-file run aren't touched.
 - Offline check: `~/.local/lua52/bin/lua tools/test_launcher_settings.lua <scratch dir>`.
 
 ## Next steps
 
-1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
-2. **Test the launcher's options in the game.** The Play button works, and MacShim reads the settings file. Still to try: "Next run starts in: Asphodel", and Goddess Mode.
+1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
+2. **Test the launcher's options in the game.** The Play button works, and the modloader reads the settings file. Still to try: "Next run starts in: Asphodel", and Goddess Mode.
 3. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
-4. **Other languages:** `ZJ_TEXT_LANGS="en fr …" ./install.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
+4. **Other languages:** `ZJ_TEXT_LANGS="en fr …" ./install.sh apply`. Check the enginepatch log's string count; the table has room for 2,097,152.
 5. **Publish** (see below).
 6. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms.
 
 ## Pitfalls, traps and quirks
 
 **Launching**
-- **A Steam launch hangs with the mod installed.** Without the probe, the engine's string table (262,144 slots) overflows and loops forever on the title screen. Without the pool options, Lua or FMOD runs out of memory later.
-- **`DYLD_*` variables are stripped by any SIP-protected program** in the launch chain: `nohup` and other `/usr/bin` tools. `probe_launch.sh` runs the game's executable directly. That works with Steam running, and the game doesn't relaunch itself through Steam.
-- **The probe is tied to one game build** (UUID `35CD2E50-…`; addresses come from `nm`). After a Hades II update it logs a UUID mismatch and does nothing, so the game hangs as if launched from Steam. The fix is to look up the new addresses. A Steam update or "Verify integrity" can also overwrite installed files, so revert and re-apply afterwards.
-- **Rebuild the probe only with `tools/build_probe.sh`.** It builds to a temp file and renames it into place. Overwriting the dylib a running game has loaded can crash it.
+- **A Steam launch hangs with the mod installed.** Without enginepatch, the engine's string table (262,144 slots) overflows and loops forever on the title screen. Without the pool options, Lua or FMOD runs out of memory later.
+- **`DYLD_*` variables are stripped by any SIP-protected program** in the launch chain: `nohup` and other `/usr/bin` tools. `launch.sh` runs the game's executable directly. That works with Steam running, and the game doesn't relaunch itself through Steam.
+- **enginepatch is tied to one game build** (UUID `35CD2E50-…`; addresses come from `nm`). After a Hades II update it logs a UUID mismatch and does nothing, so the game hangs as if launched from Steam. The fix is to look up the new addresses. A Steam update or "Verify integrity" can also overwrite installed files, so revert and re-apply afterwards.
+- **Rebuild enginepatch only with `tools/build_enginepatch.sh`.** It builds to a temp file and renames it into place. Overwriting the dylib a running game has loaded can crash it.
 - **A pass means the engine logged `Launch took`.** The Lua side can finish while the engine hangs afterwards.
 
 **The launcher**
@@ -151,7 +151,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 - **It's a thin front end:** it runs the same scripts, with `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` added to PATH, since GUI apps get a minimal one. If a script fails, the reason is in the log box.
 
 **Saves**
-- **The mod can't save files in the game.** MacShim drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
+- **The mod can't save files in the game.** The modloader drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
   - Audit (mod 1.3.1 and its dependencies): no other file write matters in play. The mod keeps story and progress in `GameState`, which the save holds. `hiddenConfig.sjson` changes only for install/uninstall results. `sjsonLoads.sjson` is the same on every load, and the build captures it. The `.cfg` changes only on install/uninstall or from the ImGui menu, which the Mac doesn't have. ModUtil and DemonDaemon write only debug logs and dumps.
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
 - **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. Before `revert`, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. Data fixes don't reach a room that's already saved.
@@ -164,9 +164,9 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 - **Test profiles:** Profile4 is the user's main test slot: a copy of Profile2, which is further into the game (2026-11-28; backup `hades2-20261128-145925-pre-profile4`). Profile3 is the early-game slot used for load tests. To copy a slot, copy `ProfileN.sav`, `ProfileN_Temp.sav`, `ProfileN.v.sav`, `ProfileN.sjson` and `ProfileN.ctrls` to the new number with the game closed. The files don't record their slot number.
 
 **The engine**
-- **Failures are often silent.** A missing FMOD event, a voice bank whose name isn't an actor, and an ungrown table all fail without a useful log line. Release builds stub out Lua `DebugPrint`. To log from Lua, call `LoadPackages({ Name = "MacPortSpikeLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open.
-- **Crashes: run `uv run tools/crash_report.py`.** It prints the newest macOS crash report (in `~/Library/Logs/DiagnosticReports/`, often under `Retired/`, and symbolicated, because the game ships with symbols), the rooms being entered, and the probe log's notable lines.
-- **Fixed-size engine arrays.** `sgg::Obstacle::UpdateSortScore` walks an obstacle's attached obstacles with a 64-entry list on the stack and no bounds check. Hades 1's Asphodel islands attach more than that, so entering `X_Intro` overran the stack canary and macOS aborted the game (`__stack_chk_fail`) on the room's first frame. The probe raises the function's frame size, which gives the list 880 entries. Other engine code may have similar limits.
+- **Failures are often silent.** A missing FMOD event, a voice bank whose name isn't an actor, and an ungrown table all fail without a useful log line. Release builds stub out Lua `DebugPrint`. To log from Lua, call `LoadPackages({ Name = "ModloaderLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open.
+- **Crashes: run `uv run tools/crash_report.py`.** It prints the newest macOS crash report (in `~/Library/Logs/DiagnosticReports/`, often under `Retired/`, and symbolicated, because the game ships with symbols), the rooms being entered, and the enginepatch log's notable lines.
+- **Fixed-size engine arrays.** `sgg::Obstacle::UpdateSortScore` walks an obstacle's attached obstacles with a 64-entry list on the stack and no bounds check. Hades 1's Asphodel islands attach more than that, so entering `X_Intro` overran the stack canary and macOS aborted the game (`__stack_chk_fail`) on the room's first frame. enginepatch raises the function's frame size, which gives the list 880 entries. Other engine code may have similar limits.
 - **`sample "Hades II" 2` shows where a hang is.** `lldb` can't attach (hardened runtime).
 - **Harmless log noise:**
   - every package load also tries a same-named `.bank`, and a Metal shader file, so there are "Error opening file" lines for both;
@@ -190,7 +190,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 **Hell2Modding's other engine hooks** (reviewed 2026-11-28 against `../Hell2Modding` `a800697`). None of these needs porting now:
 - **Covered another way:**
     - sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`): files placed in `Content`;
-  - string table and FMOD hooks: the probe;
+  - string table and FMOD hooks: enginepatch;
   - memory pools: engine options.
 - **Not needed for this mod:**
   - Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`): Hell2Modding's own Lua shares the game's;
@@ -199,7 +199,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
   - hot-reload guards (`ReadAllAnimationData`, `LoadAllModelAndAnimationData`);
   - analytics, freeze-detector and crash-reporter suppression;
   - `IsContentFolderModified`.
-- **Ported:** `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, offset 0x110), and `LoadPackage` applies the override lists. Both are in the probe. I first misjudged `IsObscuring` as unneeded: one path null-checks a different pointer, another reads `pAnim` unchecked. That path crashed the game after the Asterius miniboss.
+- **Ported:** `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, offset 0x110), and `LoadPackage` applies the override lists. Both are in enginepatch. I first misjudged `IsObscuring` as unneeded: one path null-checks a different pointer, another reads `pAnim` unchecked. That path crashed the game after the Asterius miniboss.
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Presumably the Windows build overruns the same list without its stack check catching it. This is untested.
 
 
@@ -227,33 +227,33 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 ## Publishing
 
-The repo contains only our code: MacShim, the build and install scripts, and the probe. The mod, its dependencies and the game assets stay in their own folders, and the build reads them from there.
+The repo contains only our code: the modloader, the build and install scripts, and enginepatch. The mod, its dependencies and the game assets stay in their own folders, and the build reads them from there.
 - Licenses we build on:
   - the mod: GPL-3.0, with an exclusion notice for all Supergiant assets;
   - NikkelM's and zannc's dependencies: GPL-3.0;
   - SGG_Modding's dependencies, Hell2Modding, ReturnOfModdingBase and lovely-lib: MIT;
   - LuLPeg: WTFPL-style.
-- MacShim follows Hell2Modding's API, and `tools/apply_lovely.py` ports lovely-lib, so credit them.
-- MacShim runs alongside GPL plugins, so GPL-3.0 is the natural license for this repo. Publish code only, never game files or build output.
+- The modloader follows Hell2Modding's API, and `tools/apply_lovely.py` ports lovely-lib, so credit them.
+- The modloader runs alongside GPL plugins, so GPL-3.0 is the natural license for this repo. Publish code only, never game files or build output.
 - Talk to NikkelM before announcing anything. The mod's Discord is the right place.
 
 ## Tools
 
 | File | What it does |
 |---|---|
-| `play.sh` | Launch the game with the mod (probe and memory options) |
+| `play.sh` | Launch the game with the mod (enginepatch and memory options) |
 | `launcher/` | The launcher app (SwiftUI). `launcher/build.sh` builds `launcher/ZJLauncher.app` |
-| `tools/test_launcher_settings.lua` | Offline check of MacShim's settings overlay and start region |
+| `tools/test_launcher_settings.lua` | Offline check of the modloader's settings overlay and start region |
 | `install.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
-| `shim/macshim.lua` | MacShim, the Lua side of Hell2Modding |
+| `modloader/modloader.lua` | The modloader, the Lua side of Hell2Modding |
 | `tools/offline.lua` | The offline `install`, `runtime` and `check` passes |
-| `tools/build_shim.py` | Builds the MacShim folder: plugins, recorded files, indexes |
+| `tools/build_modloader.py` | Builds the modloader folder: plugins, recorded files, indexes |
 | `tools/place_files.py` | Hard-links or replaces files in `Content`, and reverts them |
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
-| `probe/intern_probe.c` | The probe dylib. Env: `MPS_LOG`; `MPS_INTERN_MODE=observe\|replace`; `MPS_AUDIO=1` logs audio; `MPS_SKIP_BANKS`/`MPS_SKIP_VOICE` skip loads, for bisecting |
-| `tools/crash_report.py` | Summarises the newest crash: stack, room, probe log |
-| `tools/build_probe.sh` | Builds the probe; safe while the game runs |
-| `tools/probe_launch.sh` | `start <observe\|replace> <log-name> [options]`, `quit` |
+| `enginepatch/enginepatch.c` | The enginepatch dylib. Env: `ENGINEPATCH_LOG`; `ENGINEPATCH_INTERN_MODE=observe\|replace`; `ENGINEPATCH_AUDIO=1` logs audio; `ENGINEPATCH_SKIP_BANKS`/`ENGINEPATCH_SKIP_VOICE` skip loads, for bisecting |
+| `tools/crash_report.py` | Summarises the newest crash: stack, room, enginepatch log |
+| `tools/build_enginepatch.sh` | Builds enginepatch; safe while the game runs |
+| `tools/launch.sh` | `start <observe\|replace> <log-name> [options]`, `quit` |
 | `tools/launch_check.sh` | A Steam launch to the menu: passes on `Launch took` within 10 s (vanilla installs only) |
-| `tools/click.c` | Clicks a screen point (`clang -framework ApplicationServices -o probe/build/click tools/click.c`) |
+| `tools/click.c` | Clicks a screen point (`clang -framework ApplicationServices -o enginepatch/build/click tools/click.c`) |

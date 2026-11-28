@@ -1,6 +1,6 @@
 import Foundation
 
-/// A Zagreus' Journey setting from its config.lua, as MacShim keys it ("section|key" in NikkelM-Zagreus_Journey.cfg).
+/// A Zagreus' Journey setting from its config.lua, as Modloader keys it ("section|key" in NikkelM-Zagreus_Journey.cfg).
 struct ModOption: Identifiable {
     let key: String
     let title: String
@@ -61,7 +61,7 @@ enum Region: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
-/// The launcher's own state (settings.json) and the Lua file generated from it for MacShim (settings.lua).
+/// The launcher's own state (settings.json) and the Lua file generated from it for Modloader (settings.lua).
 struct LauncherSettings: Codable, Equatable {
     var startRegion: Region = .tartarus
     /// Only options switched on; anything absent keeps the mod's default (off).
@@ -84,7 +84,7 @@ struct LauncherSettings: Codable, Equatable {
 
     /// Every listed option is written (true or false), so turning one off here also overrides an install-time value.
     var lua: String {
-        var lines = ["-- Written by the Zagreus' Journey launcher (launcher/). Read by MacShim (shim/macshim.lua).",
+        var lines = ["-- Written by the Zagreus' Journey launcher (launcher/). Read by Modloader (modloader/modloader.lua).",
                      "return {",
                      "\tstartRegion = \"\(startRegion.rawValue)\",",
                      "\tconfig = {",
