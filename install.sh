@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Stage 7: Zagreus' Journey itself, through MacShim (docs/history.md, stage 7).
+# Install Zagreus' Journey through MacShim (docs/history.md, stage 7, is where this came from).
 #   1. Offline (desktop Lua 5.2, nothing in the game changes): build MacShim with the mod and its 13 dependencies,
 #      run the mod's own first-time setup and every sjson hook (tools/offline.lua install), record its runtime reads
 #      (runtime), build the in-game MacShim folder, and load it once more with in-game file access (check).
 #   2. Game install: link the mod's files and the copied Hades 1 files into Content, replace the hooked vanilla sjson
-#      files, add Content/Scripts/MacShim, apply the lovely patches and hook Main.lua/RoomLogic.lua (as stage 6).
-# Usage: ./stage7.sh build | apply | revert | log
+#      files, add Content/Scripts/MacShim, apply the lovely patches and hook Main.lua/RoomLogic.lua (docs/history.md, stage 6).
+# Usage: ./install.sh build | apply | revert | log
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CONTENT="$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app/Contents/Resources/Content"
 H1="$HOME/Library/Application Support/Steam/steamapps/common/Hades/Game.macOS.app/Contents/Resources"
 SAVES="$HOME/Library/Application Support/Supergiant Games/Hades II"
-STATE="$HERE/stage7/state"
-BUILD="$HERE/stage7/build"
+STATE="$HERE/install/state"
+BUILD="$HERE/install/build"
 LOG="$SAVES/Hades II.log"
 LUA="$HOME/.local/lua52/bin/lua"
 DEPS="$HERE/../thunderstore-deps"
@@ -45,13 +45,13 @@ LOVELY=(
   "$DEPS"/zannc-KeepsakeExtender-2.0.4/plugins/lovely/*.toml
 )
 # Languages to install the mod's text for (space-separated; empty for none). Other languages keep vanilla text.
-# The mod's text overflows the engine's string-intern table unless the stage 8 probe enlarges it, so launch with
+# The mod's text overflows the engine's string-intern table unless the probe enlarges it, so launch with
 # ./play.sh (README "Pitfalls"). Only English has been tested with the probe.
-read -ra TEXT_LANGS <<< "${STAGE7_TEXT_LANGS-en}"
-# STAGE7_TEXT_EXCLUDE: a grep -E regex of text placements to leave out (default: none). Without the probe, the most
+read -ra TEXT_LANGS <<< "${ZJ_TEXT_LANGS-en}"
+# ZJ_TEXT_EXCLUDE: a grep -E regex of text placements to leave out (default: none). Without the probe, the most
 # English that fits is '/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
 # (no dialogue, codex or help text), and even then a profile load hangs.
-STAGE7_TEXT_EXCLUDE="${STAGE7_TEXT_EXCLUDE-}"
+ZJ_TEXT_EXCLUDE="${ZJ_TEXT_EXCLUDE-}"
 # Lovely targets plus the two scripts the engine loads directly. Originals go to $STATE/orig/Scripts/.
 MODIFIED=(Main.lua RoomLogic.lua CombatLogic.lua EncounterLogic.lua EventPresentation.lua FamiliarCostumeLogic.lua
   FamiliarCostumePresentation.lua KeepsakeLogic.lua MetaUpgradeCardScreenLogic.lua MetaUpgradeCardScreenPresentation.lua)
@@ -103,7 +103,7 @@ return {
 EOF
   build_shim "$BUILD/install-shim" --config-values "$BUILD/install_config.lua"
   offline install "$BUILD/install-shim"
-  # Audio (README stage 8 "Audio"): the engine only loads voice banks named in Audio.sjson's Actors, so list the
+  # Audio (README "Engine facts"): the engine only loads voice banks named in Audio.sjson's Actors, so list the
   # mod's. And place the Hades OST mod's bank, which it loads from its plugins_data with rom.audio.load_bank;
   # MacShim serves load_bank by loading the same-named bank from Content/Audio/Desktop.
   (cd "$HERE" && uv run -q tools/add_voice_actors.py "$CONTENT/Game/Audio.sjson" "$BUILD/staging/placements.tsv" \
@@ -130,14 +130,11 @@ EOF
 
 apply() {
   require_not_running
-  for n in 1 2 3 4 5 6; do
-    [[ -d "$HERE/stage$n/state" ]] && { echo "Stage $n is still applied. Run ./stage$n.sh revert first." >&2; exit 1; }
-  done
   [[ -d "$STATE" ]] && { echo "Already applied (state dir exists). Run revert first." >&2; exit 1; }
   [[ -e "$SHIM_DIR" ]] && { echo "Refusing to overwrite $SHIM_DIR" >&2; exit 1; }
-  [[ -f "$BUILD/MacShim/plugins.lua" && -f "$BUILD/staging/placements.tsv" ]] || { echo "Run ./stage7.sh build first." >&2; exit 1; }
+  [[ -f "$BUILD/MacShim/plugins.lua" && -f "$BUILD/staging/placements.tsv" ]] || { echo "Run ./install.sh build first." >&2; exit 1; }
 
-  local backup="$HERE/../save-backups/hades2-$(date +%Y%m%d-%H%M%S)-pre-stage7"
+  local backup="$HERE/../save-backups/hades2-$(date +%Y%m%d-%H%M%S)-pre-install"
   mkdir -p "$backup"
   cp -Rp "$SAVES" "$backup/"
   echo "Saves backed up to $backup"
@@ -152,14 +149,14 @@ apply() {
   local lang
   for lang in ${TEXT_LANGS[@]+"${TEXT_LANGS[@]}"}; do
     grep -F $'\tGame/Text/'"$lang/" "$BUILD/staging/placements.tsv" \
-      | grep -vE "${STAGE7_TEXT_EXCLUDE:-^$}" >> "$STATE/placements.tsv" || true
+      | grep -vE "${ZJ_TEXT_EXCLUDE:-^$}" >> "$STATE/placements.tsv" || true
   done
-  echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${STAGE7_TEXT_LANGS-en})"
+  echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${ZJ_TEXT_LANGS-en})"
   (cd "$HERE" && uv run -q tools/place_files.py apply "$STATE/placements.tsv" "$CONTENT" "$STATE/placed")
   cp -Rp "$BUILD/MacShim" "$SHIM_DIR"
   (cd "$HERE" && uv run -q tools/apply_lovely.py "$CONTENT/Scripts" "${LOVELY[@]}")
 
-  # Hell2Modding loads plugins just before Main.lua runs, then fires pre-import for it (as stage 6).
+  # Hell2Modding loads plugins just before Main.lua runs, then fires pre-import for it.
   add_line top "$CONTENT/Scripts/Main.lua" \
     "MacShimRoot = \"$SHIM_DIR\"; MacShimSettings = \"$SETTINGS\"; local macShimOk, macShimErr = pcall( function() assert( loadfile( MacShimRoot .. \"/macshim.lua\" ) )(); MacShim.Start() end ); MacShimBootError = not macShimOk and tostring( macShimErr ) or nil"
   add_line bottom "$CONTENT/Scripts/Main.lua" 'if MacShim then MacShim.PostImport( "Main.lua" ) end'

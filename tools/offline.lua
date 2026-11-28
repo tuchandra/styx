@@ -192,7 +192,7 @@ do
 	for word in ( "and break do else elseif end false for function goto if in local nil not or repeat return then " ..
 		"true until while" ):gmatch( "%a+" ) do keywords[word] = true end
 	for fn in pairs( called ) do
-		-- MacShim* names are stage 7's own lines in Main.lua/RoomLogic.lua (when it's applied).
+		-- MacShim* names are install.sh's own lines in Main.lua/RoomLogic.lua (when it's applied).
 		if not defined[fn] and not keywords[fn] and _G[fn] == nil and not fn:match( "^MacShim" ) then
 			natives[fn] = true
 			_G[fn] = function() return nil end
@@ -284,7 +284,7 @@ local function runScript( name )
 	end
 	S.log( string.format( "ran %s (%.1fs)", name, realOs.clock() - t0 ) )
 end
--- The game's Lua has a memory cap (stage 7 hit "not enough memory" at about 250 MB peak), so track the peak.
+-- The game's Lua has a memory cap (docs/history.md, stage 7: "not enough memory" at about 250 MB peak), so track the peak.
 local memPeak = 0
 local function trackMemory()
 	local kb = collectgarbage( "count" )

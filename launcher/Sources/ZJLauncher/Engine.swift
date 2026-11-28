@@ -1,7 +1,7 @@
 import Foundation
 
 /// Paths and status checks. The launcher does nothing itself that the repo's scripts don't already do: it runs
-/// play.sh, stage7.sh and tools/probe_launch.sh, and writes the settings file MacShim reads.
+/// play.sh, install.sh and tools/probe_launch.sh, and writes the settings file MacShim reads.
 struct Paths {
     let repo: URL
     let home = FileManager.default.homeDirectoryForCurrentUser
@@ -11,17 +11,17 @@ struct Paths {
     var saves: URL { home.appending(path: "Library/Application Support/Supergiant Games/Hades II") }
     var gameLog: URL { saves.appending(path: "Hades II.log") }
     var backups: URL { repo.deletingLastPathComponent().appending(path: "save-backups") }
-    /// Must match SETTINGS in stage7.sh.
+    /// Must match SETTINGS in install.sh.
     var settingsDir: URL { home.appending(path: "Library/Application Support/ZagreusJourneyMac") }
-    var stage7State: URL { repo.appending(path: "stage7/state") }
-    var stage7Build: URL { repo.appending(path: "stage7/build/MacShim/plugins.lua") }
+    var installState: URL { repo.appending(path: "install/state") }
+    var installBuild: URL { repo.appending(path: "install/build/MacShim/plugins.lua") }
 
-    /// The repo holding play.sh and stage7.sh: ZJ_REPO, or the first folder above the app that has them.
+    /// The repo holding play.sh and install.sh: ZJ_REPO, or the first folder above the app that has them.
     static func find() throws -> Paths {
         let fm = FileManager.default
         func isRepo(_ url: URL) -> Bool {
             fm.fileExists(atPath: url.appending(path: "play.sh").path)
-                && fm.fileExists(atPath: url.appending(path: "stage7.sh").path)
+                && fm.fileExists(atPath: url.appending(path: "install.sh").path)
         }
         if let env = ProcessInfo.processInfo.environment["ZJ_REPO"], !env.isEmpty {
             let url = URL(filePath: env, directoryHint: .isDirectory)
@@ -32,7 +32,7 @@ struct Paths {
             if isRepo(current) { return Paths(repo: current) }
             current.deleteLastPathComponent()
         }
-        throw LauncherError("Can't find the mac-port-spike repo (play.sh, stage7.sh). Keep the app inside it, or set ZJ_REPO.")
+        throw LauncherError("Can't find the mac-port-spike repo (play.sh, install.sh). Keep the app inside it, or set ZJ_REPO.")
     }
 }
 
@@ -46,8 +46,8 @@ struct Status: Equatable {
         let fm = FileManager.default
         return Status(
             gameFound: fm.isExecutableFile(atPath: paths.executable.path),
-            installed: fm.fileExists(atPath: paths.stage7State.path),
-            built: fm.fileExists(atPath: paths.stage7Build.path),
+            installed: fm.fileExists(atPath: paths.installState.path),
+            built: fm.fileExists(atPath: paths.installBuild.path),
             running: gameRunning()
         )
     }
@@ -71,7 +71,7 @@ struct LauncherError: LocalizedError {
 }
 
 enum Shell {
-    /// GUI apps start with a minimal PATH; the scripts need uv (stage7.sh) and the Xcode tools (build_probe.sh).
+    /// GUI apps start with a minimal PATH; the scripts need uv (install.sh) and the Xcode tools (build_probe.sh).
     static var environment: [String: String] {
         var env = ProcessInfo.processInfo.environment
         let home = FileManager.default.homeDirectoryForCurrentUser.path

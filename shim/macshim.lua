@@ -1,12 +1,12 @@
 -- MacShim: a Lua stand-in for the parts of Hell2Modding that Zagreus' Journey and its dependencies use, for the
 -- native Mac Hades II (vanilla Lua 5.2, no io/os/require, no native hooks).
 --
--- Loaded by the line stage 6 prepends to Scripts/Main.lua, with MacShimRoot set to this folder's absolute path.
+-- Loaded by the line install.sh apply prepends to Scripts/Main.lua, with MacShimRoot set to this folder's absolute path.
 -- Mirrors ReturnOfModdingBase/Hell2Modding (see docs/history.md, stage 5):
 --   * each plugin gets its own _ENV whose __index is plugin_G (a copy of _G's lowercase keys plus rom, io, os)
 --   * rom.mods[guid] is that _ENV; plugins/<folder>/main.lua runs with it, in dependency order
 --   * rom.on_import.pre/post fire around each game script load: Main.lua and RoomLogic.lua (loaded by the engine,
---     so stage 6 edits them) and everything loaded through Import (wrapped below)
+--     so install.sh edits them) and everything loaded through Import (wrapped below)
 -- Text files that plugins read with io are generated offline as Lua files (vfs/, indexed by vfs_index.lua).
 
 MacShim = MacShim or {}
@@ -290,7 +290,7 @@ end } )
 S.audioBanks = {}
 rom.audio = {}
 -- Hell2Modding calls sgg::AudioManager::LoadBank with a path override. The engine loads Audio/Desktop/<Name>.bank
--- whenever it loads a package <Name> (even one with no .pkg), so the stage 7 build places every bank the mod loads
+-- whenever it loads a package <Name> (even one with no .pkg), so the build places every bank the mod loads
 -- there and this loads it by name. The base (unwrapped) LoadPackages skips the mod's LoadPackages wrapper.
 function rom.audio.load_bank( path )
 	table.insert( S.audioBanks, normalize( path ) )
@@ -339,7 +339,7 @@ do
 end
 
 -- Launcher settings (launcher/, README "Launcher"): a Lua file outside Content that the launcher app writes, at the
--- path stage7.sh apply puts in MacShimSettings. Read fresh each time, so a change applies without reinstalling:
+-- path install.sh apply puts in MacShimSettings. Read fresh each time, so a change applies without reinstalling:
 --   return { startRegion = "Asphodel", config = { ["<plugin>.cfg"] = { ["section|key"] = value } } }
 -- config overrides config_values.lua when plugins load (so at launch); startRegion is read at each run start.
 function S.readSettings()

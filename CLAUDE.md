@@ -9,7 +9,7 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 - `../Hell2Modding/`, `../ReturnOfModdingBase/` (pin `6933605`), `../lovely-lib/` (pin `19f5a98`) — the native loader's source, the reference for what MacShim mimics.
 - `../LuLPeg/` (`f07f5be`) — pure Lua LPeg, bundled into MacShim.
 - `../hades2-mac-mods/` — separate patcher that edits vanilla Hades II Lua (`tools/apply-mod.py`, `damage_meter` is enabled). Its `vanilla-backup/` and `tools/restore-vanilla.sh` restore vanilla `Scripts/` and `Game/`.
-- `../save-backups/` — timestamped copies of Hades II saves. Each `stageN.sh apply` (stage 2 on) adds one automatically.
+- `../save-backups/` — timestamped copies of Hades II saves. `./install.sh apply` and each launcher Play add one automatically.
 - `~/.local/lua52/bin/lua` — Lua 5.2.4 built from lua.org, matching the game's Lua, for the offline passes.
 
 ## Paths
@@ -23,7 +23,7 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 ## Testing
 
 - The launcher app (`launcher/`, README "Play") is a front end for the same scripts, plus a settings file outside Content (`~/Library/Application Support/ZagreusJourneyMac/settings.lua`) that MacShim reads; writing it isn't a game-file change. Don't open the app while the user is playing: it takes focus.
-- Claude may launch and quit the game for load tests. With stage 7 applied: `./play.sh` or `tools/probe_launch.sh start replace <log-name>` (adds the probe and `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`; a Steam launch hangs), and `tools/probe_launch.sh quit`. `tools/launch_check.sh` (Steam) is for vanilla installs only. Gameplay is the user's.
+- Claude may launch and quit the game for load tests. With the mod installed: `./play.sh` or `tools/probe_launch.sh start replace <log-name>` (adds the probe and `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`; a Steam launch hangs), and `tools/probe_launch.sh quit`. `tools/launch_check.sh` (Steam) is for vanilla installs only. Gameplay is the user's.
 - Rebuild the probe only with `tools/build_probe.sh` (never overwrite the loaded dylib in place).
 - Profile loads: when the user allows it, Claude may click PLAY → a profile (Profile3 for load tests; Profile4 is the user's test slot) (`tools/click.c`; README Pitfalls, "Driving the game"). Only when the user isn't using the computer: screenshot first (`screencapture -x`), and ask if another app is in front.
 - A load test passes only when the engine logs `Launch took`. The Lua side can finish while the engine hangs afterwards.

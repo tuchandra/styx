@@ -26,7 +26,7 @@
 //
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
 // The engine reads interned strings only through sgg::HashGuid::gStringBuffer, and only StringIntern, Lookup and
-// the App constructor's inlined init touch the tables (README stage 8), so replacing the two functions and
+// the App constructor's inlined init touch the tables (docs/history.md, stage 8), so replacing the two functions and
 // pointing gStringBuffer at our buffer is the whole change.
 
 #include <fcntl.h>

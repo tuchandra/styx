@@ -127,7 +127,7 @@ struct ContentView: View {
     }
 
     private var installCard: some View {
-        Card(title: "Install", note: "Each runs the repo's stage7.sh. The game has to be closed. Building takes about 3.5 minutes; installing and removing take seconds.") {
+        Card(title: "Install", note: "Each runs the repo's install.sh. The game has to be closed. Building takes about 3.5 minutes; installing and removing take seconds.") {
             HStack(spacing: 8) {
                 if model.status.installed {
                     Button("Rebuild and reinstall", action: { model.reinstall() }).buttonStyle(OutlineButton(color: Theme.gold))

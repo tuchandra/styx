@@ -1,13 +1,12 @@
 __pycache__/
 *.py[cod]
 .venv/
-# Created by stageN.sh apply: copies of game files and the list of added files
-stage*/state/
 .DS_Store
-# Created by stage7.sh build: offline passes and the in-game MacShim folder
-stage*/build/
-# Stage 8 probe and launch logs
-stage8/logs/
+# Created by install.sh: the offline build, and the install's records (copies of game files, list of added files)
+install/
+# Probe build output and launch logs
+probe/build/
+probe/logs/
 # Launcher build output (launcher/build.sh)
 launcher/.build/
 launcher/ZJLauncher.app/

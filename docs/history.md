@@ -1,6 +1,8 @@
 # History: how we got here (2026-11-27/28)
 
-A condensed log of the spike, stage by stage. The full play-by-play is in git history (README.md before commit "Compact docs"). Logs from stage 8 runs are in `stage8/logs/` (not committed).
+A condensed log of the spike, stage by stage. The full play-by-play is in git history (README.md before commit "Compact docs"). Logs from probe runs are in `probe/logs/` (not committed).
+
+**Names today:** stage 7's script is `install.sh` (its build and state live in `install/`), and stage 8's probe is `probe/`. The stage 1–6 scripts and their helpers were deleted on 11-28; they're in git history.
 
 ## Stages 1–4: file drops and hand-ported Lua (11-27)
 
@@ -51,7 +53,7 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 
 ## Launcher (11-28)
 
-- **A SwiftUI launcher** (`launcher/`), modelled on `../hades2-mac-mods/launcher`. It runs `play.sh`, `stage7.sh` and `probe_launch.sh`, and backs up saves before each Play.
+- **A SwiftUI launcher** (`launcher/`), modelled on `../hades2-mac-mods/launcher`. It runs `play.sh`, `install.sh` (then `stage7.sh`) and `probe_launch.sh`, and backs up saves before each Play.
 - **Mod settings and start region** come from a launcher-written Lua file outside `Content`, which MacShim reads. Settings apply at launch.
 - **The start region** copies the mod's debug region trials: `StartingBiome` plus `RunOverrides`.
 - **Status:** unit-tested offline (`tools/test_launcher_settings.lua`), not yet in the game.

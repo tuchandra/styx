@@ -29,7 +29,7 @@ How we got here: [docs/history.md](docs/history.md).
 - **Play** backs up the saves, then runs `play.sh`. **Close game** runs `tools/probe_launch.sh quit`.
 - **Next run starts in** Tartarus, Asphodel, Elysium or Styx (see [Settings](#changing-the-mods-settings)).
 - **Mod settings**: the toggles from the mod's config.
-- **Install**: build and install, rebuild and reinstall, or remove (`stage7.sh`). The output appears in the log box.
+- **Install**: build and install, rebuild and reinstall, or remove (`install.sh`). The output appears in the log box.
 
 **From the terminal:**
 
@@ -41,7 +41,7 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Never launch from Steam while the mod is installed.** It hangs on the title screen. See [Pitfalls](#pitfalls-traps-and-quirks).
 
-`MPS_AUDIO=1 ./play.sh` also logs every sound bank and voice bank load, and every FMOD event looked up by GUID. The logs go to `stage8/logs/play-<timestamp>.log`.
+`MPS_AUDIO=1 ./play.sh` also logs every sound bank and voice bank load, and every FMOD event looked up by GUID. The logs go to `probe/logs/play-<timestamp>.log`.
 
 ## Install from scratch
 
@@ -57,31 +57,31 @@ How we got here: [docs/history.md](docs/history.md).
 **Steps.** Quit the game first.
 
 ```
-./stage7.sh build     # offline, ~3.5 min; changes nothing in the game
-./stage7.sh apply     # backs up saves, then installs into the game's Content folder
+./install.sh build     # offline, ~3.5 min; changes nothing in the game
+./install.sh apply     # backs up saves, then installs into the game's Content folder
 ./play.sh             # builds the probe dylib on first use
 ```
 
-**To uninstall:** `./stage7.sh revert`. Mind the run-checkpoint rule under Pitfalls first.
+**To uninstall:** `./install.sh revert`. Mind the run-checkpoint rule under Pitfalls first.
 
-**To rebuild** (after changing MacShim, the mod or its dependencies): `./stage7.sh revert`, then `build`, then `apply`. The build reads the game's own files, so it refuses to run while the mod is applied.
+**To rebuild** (after changing MacShim, the mod or its dependencies): `./install.sh revert`, then `build`, then `apply`. The build reads the game's own files, so it refuses to run while the mod is applied.
 
 ## How it works
 
 Three pieces stand in for Hell2Modding.
 
-1. **The offline build** (`./stage7.sh build`, `tools/offline.lua`). Desktop Lua 5.2 runs the game's real scripts with the mod loaded, just as Hell2Modding would on first launch:
+1. **The offline build** (`./install.sh build`, `tools/offline.lua`). Desktop Lua 5.2 runs the game's real scripts with the mod loaded, just as Hell2Modding would on first launch:
    - The mod's first-time setup copies the Hades 1 files it needs.
    - Every `sjson.hook` the mod and its dependencies register runs against the vanilla data file; the hooked result becomes a replacement file.
    - A second pass records what the mod reads at runtime: files, existence checks and sjson decodes. MacShim serves these in-game, because the game's Lua has no `io`.
    - A last pass loads the finished bundle with only in-game file access, to check it.
-2. **The install** (`./stage7.sh apply`):
+2. **The install** (`./install.sh apply`):
    - It hard-links the mod's files and the copied Hades 1 files into the game's `Content` folder (about 1,400 files, no extra disk) and swaps in the hooked data files.
    - It adds `Content/Scripts/MacShim/`, applies the Lovely patches (source edits to 8 game scripts) and adds one hook line each to the top and bottom of `Main.lua` and `RoomLogic.lua`.
    - It records the originals, so `revert` restores everything.
 3. **At launch** (`./play.sh`):
    - **MacShim** (`shim/macshim.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
-   - **The probe** (`stage8/intern_probe.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
+   - **The probe** (`probe/intern_probe.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
      - it replaces the engine's string table with one 8× larger;
      - it fixes FMOD lookups by GUID;
      - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it.
@@ -117,7 +117,7 @@ The settings are the ones in `../Hades-II-HadesBiomes/src/config.lua`:
 - Cheats: unlock incantations, cosmetics or keepsakes.
 - Debugging.
 
-The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `stage7.sh apply` puts its path in `MacShimSettings` on the `Main.lua` hook line.
+The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `install.sh apply` puts its path in `MacShimSettings` on the `Main.lua` hook line.
 - **Mod settings** in it override `config_values.lua` when the plugins load, so they take effect at the next launch. They're all read by the mod's Lua at runtime, so no rebuild is needed. The launcher leaves out the debugging section and the fresh-file speedrun option (it can break a real save's progression).
 - **`startRegion`** is read at every run start. MacShim wraps `StartNewRun`: when the mod's Crossroads door starts a run (`StartingBiome = "Tartarus"`, no room name or bounty), it switches `StartingBiome` and marks the earlier regions as reached (`EnteredBiomes`, `BiomesReached`). This is how the mod's own debug region trials do it (`BountyData.lua`, `…BasePackageBountyBiome*`). The run starts with no boons. Vanilla runs, bounties and the fresh-file run aren't touched.
 - Offline check: `~/.local/lua52/bin/lua tools/test_launcher_settings.lua <scratch dir>`.
@@ -127,7 +127,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
 2. **Test the launcher in the game.** Installed, and MacShim reads its settings file (load test: the game log shows `MacPortSpikeLog_shim_launcher_settings_found_…`). Still to try: the Play button, "Next run starts in: Asphodel", and Goddess Mode.
 3. **Play the later regions** with the start-region option. Asphodel and beyond load more music banks and maps, and the later bosses have custom code.
-4. **Other languages:** `STAGE7_TEXT_LANGS="en fr …" ./stage7.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
+4. **Other languages:** `ZJ_TEXT_LANGS="en fr …" ./install.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
 5. **Publish** (see below).
 
 ## Pitfalls, traps and quirks
@@ -189,10 +189,10 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 ## Safety and undo
 
-- **Save backups.** `./stage7.sh apply` copies the saves to `../save-backups/hades2-<timestamp>-pre-stage7/`. The oldest backup, from before any of this work, is `hades2-20261127-213540` (saves plus Steam userdata). To restore one: quit the game, then copy its `Hades II/` folder back into `~/Library/Application Support/Supergiant Games/`.
+- **Save backups.** `./install.sh apply` copies the saves to `../save-backups/hades2-<timestamp>-pre-install/`. The oldest backup, from before any of this work, is `hades2-20261127-213540` (saves plus Steam userdata). To restore one: quit the game, then copy its `Hades II/` folder back into `~/Library/Application Support/Supergiant Games/`.
 - **Launcher backups.** Every Play copies the saves to `../save-backups/hades2-<timestamp>-launcher/` (~10 MB each). It keeps the newest 20 of those and deletes older ones; it never touches other backups.
-- **Undo paths:** `./stage7.sh revert`; `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
-- **Stages 1–6** are earlier experiments. Each has `./stageN.sh apply` and `revert`; none is applied now.
+- **Undo paths:** `./install.sh revert`; `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
+- **Stages 1–6** (earlier experiments) were deleted on 2026-11-28; they're in git history before commit "Remove stages 1–6".
 
 ## Publishing
 
@@ -213,17 +213,16 @@ The repo contains only our code: MacShim, the build and install scripts, and the
 | `play.sh` | Launch the game with the mod (probe and memory options) |
 | `launcher/` | The launcher app (SwiftUI). `launcher/build.sh` builds `launcher/ZJLauncher.app` |
 | `tools/test_launcher_settings.lua` | Offline check of MacShim's settings overlay and start region |
-| `stage7.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
+| `install.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
 | `shim/macshim.lua` | MacShim, the Lua side of Hell2Modding |
 | `tools/offline.lua` | The offline `install`, `runtime` and `check` passes |
 | `tools/build_shim.py` | Builds the MacShim folder: plugins, recorded files, indexes |
 | `tools/place_files.py` | Hard-links or replaces files in `Content`, and reverts them |
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
-| `stage8/intern_probe.c` | The probe dylib. Env: `MPS_LOG`; `MPS_INTERN_MODE=observe\|replace`; `MPS_AUDIO=1` logs audio; `MPS_SKIP_BANKS`/`MPS_SKIP_VOICE` skip loads, for bisecting |
+| `probe/intern_probe.c` | The probe dylib. Env: `MPS_LOG`; `MPS_INTERN_MODE=observe\|replace`; `MPS_AUDIO=1` logs audio; `MPS_SKIP_BANKS`/`MPS_SKIP_VOICE` skip loads, for bisecting |
 | `tools/crash_report.py` | Summarises the newest crash: stack, room, probe log |
 | `tools/build_probe.sh` | Builds the probe; safe while the game runs |
 | `tools/probe_launch.sh` | `start <observe\|replace> <log-name> [options]`, `quit` |
 | `tools/launch_check.sh` | A Steam launch to the menu: passes on `Launch took` within 10 s (vanilla installs only) |
-| `tools/click.c` | Clicks a screen point (`clang -framework ApplicationServices -o stage8/build/click tools/click.c`) |
-| `stage1.sh`–`stage6.sh`, `tools/fake_game.lua`, `tools/sjson.py`, … | Earlier experiments (history) |
+| `tools/click.c` | Clicks a screen point (`clang -framework ApplicationServices -o probe/build/click tools/click.c`) |

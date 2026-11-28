@@ -68,8 +68,8 @@ final class LauncherModel: ObservableObject {
     func install() {
         let needsBuild = !status.built
         perform("Installing…") { model in
-            if needsBuild { try await model.script("stage7.sh", ["build"]) }
-            try await model.script("stage7.sh", ["apply"])
+            if needsBuild { try await model.script("install.sh", ["build"]) }
+            try await model.script("install.sh", ["apply"])
         }
     }
 
@@ -78,15 +78,15 @@ final class LauncherModel: ObservableObject {
     func reinstall() {
         let installed = status.installed
         perform("Rebuilding (about 3.5 minutes)…") { model in
-            if installed { try await model.script("stage7.sh", ["revert"]) }
-            try await model.script("stage7.sh", ["build"])
-            try await model.script("stage7.sh", ["apply"])
+            if installed { try await model.script("install.sh", ["revert"]) }
+            try await model.script("install.sh", ["build"])
+            try await model.script("install.sh", ["apply"])
         }
     }
 
     func remove() {
         perform("Removing…") { model in
-            try await model.script("stage7.sh", ["revert"])
+            try await model.script("install.sh", ["revert"])
         }
     }
 

@@ -30,7 +30,7 @@ logger.add(
 
 REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
 GAME_LOG = Path.home() / "Library/Application Support/Supergiant Games/Hades II/Hades II.log"
-PROBE_LOGS = Path(__file__).resolve().parent.parent / "stage8/logs"
+PROBE_LOGS = Path(__file__).resolve().parent.parent / "probe/logs"
 
 
 @dataclass

@@ -11,7 +11,7 @@ sgg::AudioManager::LoadVoiceBank accepts them. The engine only loads a voice ban
 actor; Hell2Modding removes that check instead (patch_LoadVoiceBank_actor_check). Each new actor reuses the GUID of
 the character it voices (Modsnikkelmhadesbiomeszeus -> Zeus), or Default's.
 
-The voice banks come from the VO .fsb files in a stage 7 placements.tsv. Names that are already actors, or
+The voice banks come from the VO .fsb files in the build's placements.tsv. Names that are already actors, or
 <Actor>Field (the engine accepts those: ZagreusField and MelinoeField load without an entry), are left alone.
 The rest of the file stays byte-identical (CRLF, no BOM).
 
