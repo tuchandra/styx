@@ -61,3 +61,9 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - The crash report shows `__stack_chk_fail` in `sgg::Obstacle::UpdateSortScore`, a 64-entry attached-obstacle list on the stack with no bounds check.
   - The probe now raises that function's frame from 816 to 4080 bytes (880 entries).
   - Added `tools/crash_report.py`.
+- **Play-test 7: Asphodel and Elysium.** The X_Intro fix held. Two findings:
+  - **Effects looked wrong** (projectiles with glow but no core, off-colour ash). `ModsNikkelMHadesBiomesFxOriginal` had never loaded in any region:
+    - MacShim's after-load override emulation never fired;
+    - its map list missed groups written `Map=` (Asphodel, Elysium, Styx, Erebus challenges).
+    - Replaced by a native `LoadPackage` hook in the probe, as in Hell2Modding; the lists come from `package_overrides.tsv`.
+  - **A crash after Asterius:** SIGSEGV in `Obstacle::IsObscuring` reading `pAnim` (0x110) of an obstacle with no animation. Ported Hell2Modding's guard; my first review of that hook missed this path.

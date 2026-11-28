@@ -19,9 +19,13 @@ How we got here: [docs/history.md](docs/history.md).
 - **Languages other than English.** They aren't tested.
 - **A few voice lines are missing** (FMOD error 74 in the probe log), e.g. the mod's custom Chaos and Melinoë lines and a few Zagreus lines.
 
-**Fixed, awaiting a play-test:** entering Asphodel (`X_Intro`) crashed the game; the probe now patches it (Pitfalls, "The engine").
+**Fixed, play-tested:** entering Asphodel (`X_Intro`) crashed the game; the probe now patches it (Pitfalls, "The engine"). Asphodel and Elysium up to Asterius have been played.
 
-**Untested:** Asphodel, Elysium, Styx, the Surface, and the bosses after Megaera. The launcher's start region and mod settings are installed, but not yet play-tested.
+**Fixed, awaiting a play-test:**
+- the crash after Asterius (`IsObscuring`);
+- Hades 1's original effects package, which never loaded in any region (projectile cores, ash colours).
+
+**Untested:** the rest of Elysium, Styx, the Surface, and the bosses after Megaera. The launcher's start region and mod settings are installed, but not yet play-tested.
 
 ## Play
 
@@ -84,7 +88,9 @@ Three pieces stand in for Hell2Modding.
    - **The probe** (`probe/intern_probe.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
      - it replaces the engine's string table with one 8× larger;
      - it fixes FMOD lookups by GUID;
-     - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it.
+     - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it;
+     - it applies the mod's package override lists in the engine's `LoadPackage`, as Hell2Modding does;
+     - it guards `Obstacle::IsObscuring` against obstacles with no animation, as Hell2Modding does.
    - **Engine options**: `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0` remove the fixed Lua and FMOD memory pools, as Hell2Modding does.
 
 ### Hell2Modding features and their Mac equivalents
@@ -96,7 +102,8 @@ Three pieces stand in for Hell2Modding.
 | `sjson.hook` (`on_sjson_read_as_string`) | Run offline; the results replace the vanilla files | Works |
 | First-time setup (copies Hades 1 files) | Run offline; the copies become hard links in `Content` | Works |
 | `register_sjson_file`, `register_plugin_file` | Files placed in `Content`; the engine scans its folders | Works |
-| `load_package_overrides_set` | MacShim expands `LoadPackages` and loads each map group's extra packages | Works in Tartarus |
+| `load_package_overrides_set` (native `LoadPackage` hook) | Probe hooks the same function; the lists come from `package_overrides.tsv` (offline build) | Installed; effects not yet re-checked in play |
+| `Obstacle::IsObscuring` null-animation guard | Probe, same guard | Installed, awaiting a play-test |
 | Lovely patches | `tools/apply_lovely.py` on the script files | Works |
 | `io` reads at runtime | Recorded files, existence index, decode cache | Works |
 | String-intern table 8× larger | Probe, `replace` mode | Works |
@@ -174,8 +181,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 **Hell2Modding's other engine hooks** (reviewed 2026-11-28 against `../Hell2Modding` `a800697`). None of these needs porting now:
 - **Covered another way:**
-  - package overrides (`LoadPackage`): MacShim;
-  - sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`): files placed in `Content`;
+    - sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`): files placed in `Content`;
   - string table and FMOD hooks: the probe;
   - memory pools: engine options.
 - **Not needed for this mod:**
@@ -185,7 +191,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
   - hot-reload guards (`ReadAllAnimationData`, `LoadAllModelAndAnimationData`);
   - analytics, freeze-detector and crash-reporter suppression;
   - `IsContentFolderModified`.
-- **One crash guard, apparently not needed on Mac:** `Obstacle::IsObscuring` returns false for an obstacle with no animation. The Mac build already null-checks that pointer before using it (`ldr x8, [x0, #1312]; cbz x8`). If it does crash there, `crash_report.py` will show it.
+- **Ported:** `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, offset 0x110), and `LoadPackage` applies the override lists. Both are in the probe. I first misjudged `IsObscuring` as unneeded: one path null-checks a different pointer, another reads `pAnim` unchecked. That path crashed the game after the Asterius miniboss.
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Presumably the Windows build overruns the same list without its stack check catching it. This is untested.
 
 
