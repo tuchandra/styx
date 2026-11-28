@@ -12,6 +12,11 @@
 //   MPS_SKIP_BANKS / MPS_SKIP_VOICE   comma-separated names (a trailing * matches a prefix): with MPS_AUDIO=1, those
 //                    LoadBank / LoadVoiceBank calls are logged and skipped, to bisect which load breaks FMOD.
 //
+// Always on: FMOD::Studio::System::getEvent is interposed (dyld __interpose) so "event:{guid}" becomes "{guid}". The
+// engine prefixes every sound name with "event:", and FMOD only parses a bare "{guid}" as an ID, so the mod's music
+// (its tracks are named by GUID) silently failed to play. Hell2Modding's hook_fmodstudio_getevent does the same.
+// Failed lookups are logged; with MPS_AUDIO=1, every GUID lookup is.
+//
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
 // The engine reads interned strings only through sgg::HashGuid::gStringBuffer, and only StringIntern, Lookup and
 // the App constructor's inlined init touch the tables (README stage 8), so replacing the two functions and
@@ -376,6 +381,25 @@ static int find_game_image(void) {
     logf_("game image not found");
     return 0;
 }
+
+// FMOD::Studio::System::getEvent(const char *path, EventDescription **) const; `this` comes first.
+extern int fmod_get_event(const void *system, const char *path, void **description) __asm__(
+    "__ZNK4FMOD6Studio6System8getEventEPKcPPNS0_16EventDescriptionE");
+
+static int get_event_bare_guid(const void *system, const char *path, void **description) {
+    const char *name = path;
+    if (strncmp(path, "event:{", 7) == 0) name = path + 6;
+    int result = fmod_get_event(system, name, description);
+    if (result != 0)
+        logf_("getEvent %s: FMOD error %d", path, result);
+    else if (name != path && getenv("MPS_AUDIO"))
+        logf_("getEvent %s -> %s", path, name);
+    return result;
+}
+
+__attribute__((used, section("__DATA,__interpose"))) static const struct {
+    const void *replacement, *original;
+} kInterposeGetEvent = {(const void *)get_event_bare_guid, (const void *)fmod_get_event};
 
 __attribute__((constructor)) static void init(void) {
     const char *path = getenv("MPS_LOG");
