@@ -147,6 +147,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 **Saves**
 - **The mod can't save files in the game.** MacShim drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
+  - Audit (mod 1.3.1 and its dependencies): no other file write matters in play. The mod keeps story and progress in `GameState`, which the save holds. `hiddenConfig.sjson` changes only for install/uninstall results. `sjsonLoads.sjson` is the same on every load, and the build captures it. The `.cfg` changes only on install/uninstall or from the ImGui menu, which the Mac doesn't have. ModUtil and DemonDaemon write only debug logs and dumps.
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
 - **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. Before `revert`, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. Data fixes don't reach a room that's already saved.
 - **A crash after taking damage loses the run** (vanilla Hades II's rule against reloading to undo damage):
