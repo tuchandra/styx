@@ -17,6 +17,13 @@
 // (its tracks are named by GUID) silently failed to play. Hell2Modding's hook_fmodstudio_getevent does the same.
 // Failed lookups are logged; with MPS_AUDIO=1, every GUID lookup is.
 //
+// Always on: sgg::Obstacle::UpdateSortScore gets a bigger stack frame. It walks an obstacle's tree of attached
+// obstacles with a 64-entry pending list on the stack and no bounds check; Hades 1's Asphodel rooms (X_Intro first)
+// attach more than that to the island, so the list overran the stack canary and the game aborted
+// (__stack_chk_fail) on the room's first frame. The list sits just below the canary, and the canary is addressed from
+// the frame pointer, so raising the frame size (the prologue's sub sp and the epilogue's add sp) from 816 to 4080
+// bytes gives the list 880 entries. Nothing else in the function depends on the frame size.
+//
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
 // The engine reads interned strings only through sgg::HashGuid::gStringBuffer, and only StringIntern, Lookup and
 // the App constructor's inlined init touch the tables (README stage 8), so replacing the two functions and
@@ -56,7 +63,9 @@ enum : uintptr_t {
     kActors = 0x10444c3a0,         // AudioData::Data + 0x90: eastl::vector<ActorData> (48 bytes, name first)
     kAudioMemoryPoolSize = 0x10601fc80,       // MB; 0 = FMOD without a fixed pool (what Hell2Modding sets)
     kAudioMemoryPoolVoiceSize = 0x10601fc84,  // MB, added to the above
-    kLuaMemoryPoolSize = 0x1062ab670,  // MB; default 150; 0 = no fixed pool (what Hell2Modding sets)
+    kLuaMemoryPoolSize = 0x1062ab670,
+    kSortScoreSubSp = 0x1002399d4,  // sgg::Obstacle::UpdateSortScore: sub sp, sp, #816
+    kSortScoreAddSp = 0x100239a18,  //   and its only epilogue: add sp, sp, #816  // MB; default 150; 0 = no fixed pool (what Hell2Modding sets)
 };
 static const uint32_t kOrigSlots = 262144, kOrigBufferBytes = 12582912;
 static const uint32_t kStringsBufferBytes = 7340032, kTempStringsBufferBytes = 262144;
@@ -174,6 +183,36 @@ static int redirect(uintptr_t at, void *target) {
     }
     sys_icache_invalidate((void *)at, sizeof code);
     return 1;
+}
+
+// Replace one instruction, after checking it's the expected one.
+static int patch_instruction(uintptr_t at, uint32_t expected, uint32_t replacement) {
+    if (*(const uint32_t *)at != expected) {
+        logf_("patch at %#lx: found %#x, expected %#x; not patching", (unsigned long)at, *(const uint32_t *)at, expected);
+        return 0;
+    }
+    vm_address_t page = at & ~(vm_address_t)(vm_page_size - 1);
+    if (vm_protect(mach_task_self(), page, vm_page_size, FALSE, VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY) !=
+        KERN_SUCCESS)
+        return 0;
+    *(uint32_t *)at = replacement;
+    if (vm_protect(mach_task_self(), page, vm_page_size, FALSE, VM_PROT_READ | VM_PROT_EXECUTE) != KERN_SUCCESS)
+        return 0;
+    sys_icache_invalidate((void *)at, 4);
+    return 1;
+}
+
+static void install_sort_score_fix(void) {
+    // sub/add sp, sp, #imm12: imm12 is bits 21:10. 816 -> 4080 (the largest 16-aligned imm12).
+    // Check both before changing either: a patched prologue with an unpatched epilogue would corrupt the stack.
+    if (*(const uint32_t *)G(kSortScoreSubSp) != 0xd10cc3ff || *(const uint32_t *)G(kSortScoreAddSp) != 0x910cc3ff) {
+        logf_("Obstacle::UpdateSortScore: unexpected instructions; not patching");
+        return;
+    }
+    int ok = patch_instruction((uintptr_t)G(kSortScoreSubSp), 0xd10cc3ff, 0xd13fc3ff) &&
+             patch_instruction((uintptr_t)G(kSortScoreAddSp), 0x910cc3ff, 0x913fc3ff);
+    logf_("Obstacle::UpdateSortScore frame 816 -> 4080 bytes (attached-obstacle list 64 -> 880): %s",
+          ok ? "patched" : "FAILED");
 }
 
 // ---- audio probe ----
@@ -414,6 +453,7 @@ __attribute__((constructor)) static void init(void) {
     if (!find_game_image()) return;
     logf_("at load: sInitialized %u, items %u, bytes %u", *(uint8_t *)G(kInitialized), *(uint32_t *)G(kItemCount),
           *(uint32_t *)G(kBufferLen));
+    install_sort_score_fix();
     if (strcmp(mode, "replace") == 0) gReplaced = install_replacement();
     if (getenv("MPS_AUDIO")) install_audio_probe();
     pthread_t t;
