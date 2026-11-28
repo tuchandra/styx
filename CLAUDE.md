@@ -22,7 +22,7 @@ Experiments toward running Zagreus' Journey on the native Mac Steam build of Had
 
 ## Testing
 
-- Claude may launch and quit the game for load tests (`tools/launch_check.sh`; with stage 7 applied use `tools/probe_launch.sh`, since a Steam launch without the stage 8 probe hangs). Gameplay is the user's.
+- Claude may launch and quit the game for load tests (`tools/launch_check.sh`; with stage 7 applied use `tools/probe_launch.sh`: a Steam launch has neither the stage 8 probe nor the engine pool options (`/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`), and hangs). Gameplay is the user's.
 - Profile loads: when the user allows it, Claude may click PLAY → Profile3 (`tools/click.c`, README Tools). Only when the user isn't using the computer: screenshot first (`screencapture -x`), and ask if another app is in front.
 - A load test passes only when the engine logs `Launch took`. The Lua side can finish while the engine hangs afterwards.
 - For a hang, run `sample "Hades II" 2` to see where it's stuck. `lldb` can't attach to the game.
