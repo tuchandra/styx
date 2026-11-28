@@ -5,7 +5,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 ## Status (2026-11-27)
 
 - **Stages 1–3 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room.
-- **Game install right now:** stage 3 is applied, on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage3.sh revert`. Profile3's run checkpoint points at vanilla `F_Combat01`, so reverting is safe.
+- **Game install right now:** stage 4 is applied, on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage4.sh revert` (see run checkpoints under Safety and undo).
 - **Next:** see [Open problems](#open-problems).
 
 ## What we know
@@ -95,3 +95,18 @@ Result:
 2. (22:17) Added `BiomeF` to the encounter's `LoadPackages`: enemies fully drawn. The same flow worked again through to `F_Combat01`.
 
 Observed in play: zoom, entrance and exit walk-ins (as in Hades 1) and the reward position all looked right. The door uses Hades II's `TartarusDoor03b` look, not the mod's Hades 1 version (see open problem 3).
+
+### Stage 4: Hades 1 Wretched Thugs (`./stage4.sh`)
+
+Question: can a Hades 1 enemy run in Hades II from file drops and Lua only? This needs new `Game/Units`, `Game/Weapons`, `Game/Projectiles` and `Game/Animations` sjson files to be picked up (only `Game/Obstacles` is proven), and Hades 1 Bink videos to play as enemy art. The mod adds weapons and projectiles by merging into `PlayerWeapons.sjson`/`PlayerProjectiles.sjson` through `sjson.hook`, so new files in those folders are untested.
+
+How the mod builds a Hades 1 enemy (the parts the Thug needs):
+- `Enemies.sjson.lua`: merges Hades 1 units into Hades II's `Enemies.sjson`, renaming clashes (`mod.EnemyNameMappings`, e.g. `Swarmer` → `HadesSwarmer`). `HeavyMelee` doesn't clash. `BaseThug` gets `InheritFrom = "1_BaseEnemy"`, `DefaultAngle = 0`.
+- `CharacterAnim_Enemies_WretchThug.sjson` is copied whole, with two fixes (`RequiredFileData.lua`). Its animations use `VideoTexture = "EnemyWretchThug*_Bink"`, Bink videos the first-time setup copies from Hades 1's `Movies/`.
+- `EnemyData.lua` / `WeaponData.lua` (about 4,200 lines plus a weapon pass): convert the Hades 1 Lua data (`HadesEnemyData.lua`, `HadesWeaponData.lua`). They move sjson values into Lua (`Life.DeathGraphic` → `DeathAnimation`, weapon `SelfVelocity` → `AIData.FireSelfVelocity`, ...), rename AI keys (`AIAttackDistance` → `AttackDistance`, ...) and apply a shared `BaseVulnerableEnemy` replacement.
+
+`./stage4.sh apply` (refuses if the game is running or stages 1–3 are applied):
+- Same base as stage 3: 5 mod packages, the `A_Combat01` map, the `A_*` MapGroup, and the bat cluster obstacle (now `ZZMacPortSpikeBatCluster.sjson`).
+- `stage4/build.py` copies `BaseThug`/`HeavyMelee` (unit), `HeavyMelee` (weapon, projectile) and the Thug animation file from Hades 1, applying the mod's edits. It drops `BaseThug`'s collision weapon, whose base `1_BaseTrapWeapon` Hades II lacks. Output goes to `Game/{Units,Weapons,Projectiles,Animations}/ZZMacPortSpikeThug.sjson`.
+- Copies the 6 Thug Bink videos and atlases (`.bik`, `.bik_atlas`) into `Movies/1080p/` and `Movies/720p/`.
+- `stage4/spike.lua`: hand-converted `EnemyData.HeavyMelee` (`AggroAI`) and `WeaponData.HeavyMelee`. Encounter `MacPortSpikeThugEncounter`: one wave of 3 Thugs. The room lists the Thug Binks so `StartRoomPreLoadBinks` loads them. No `BiomeF`.
