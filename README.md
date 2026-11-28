@@ -129,3 +129,27 @@ Result: run 2 (22:29–22:30).
 - Two glitches, likely from parts of the mod's conversion I skipped:
   - The last Thug's body stayed on screen until the boon was being picked up. The mod sets `ManualDeathAnimation = true` and `DestroyDelay = 0.15` on every Hades 1 enemy and plays the death animation on a separate obstacle (its `BaseVulnerableEnemy` replacement in `EnemyData.lua`). I left Hades II's default, which plays it on the unit itself with `DestroyDelay = 2.0`.
   - No spawn-in animation. Unverified guess: Hades II only plays `ActivateAnimation` when `UseActivatePresentation` is set (as on `Brawler`), and I didn't set it.
+
+### Stage 5: a shim so the mod's own Lua runs (`./stage5.sh`)
+
+Goal: run Zagreus' Journey's real scripts instead of hand ports. Hell2Modding provides native `rom.*`, and the mod's dependencies are Lua mods on top of it. If the game's Lua has the standard libraries they need, the shim only has to supply `rom.*`.
+
+Sources (all in `~/code/hades/`):
+- `Hell2Modding/`: native mod loader, cloned from GitHub. `docs/lua/` is the `rom.*` API reference.
+- `thunderstore-deps/`: the exact dependency versions from the mod's `thunderstore.toml`, downloaded from Thunderstore: `LuaENVY-ENVY-1.2.1`, `SGG_Modding-SJSON-1.0.2`, `SGG_Modding-ModUtil-4.0.1`, `SGG_Modding-Chalk-2.1.1`, `SGG_Modding-ReLoad-1.0.3`. The GitHub repos named `ENVY` and `SJSON` are not these: one is a stub, the other a Python package.
+
+How the mod loads under Hell2Modding:
+- Each mod gets its own `_ENV` with `_PLUGIN` (guid, version, folder paths), `rom` and `public`. `rom.mods[guid]` is another mod's `_ENV`.
+- `main.lua` calls ENVY's `auto()` (gives `import`, `public`, `private`, per-plugin globals), then `game = rom.game` (the game's globals), then takes SJSON, ModUtil, Chalk (config) and ReLoad from `rom.mods`.
+- Inside `modutil.once_loaded.game(...)` it `import`s about 200 files in order. Data and logic files change game tables and wrap functions (`modutil.mod.Path.Wrap`). The `*.sjson.lua` files register `sjson.hook` callbacks.
+- `sjson.hook` (SJSON mod) is built on `rom.data.on_sjson_read_as_string`: the engine hands each sjson file's text to Lua as it reads it. Mac has no such hook, so these edits must run **offline**: run the `*.sjson.lua` files under desktop Lua with a recording `sjson.hook`, apply the callbacks to the vanilla files, and install the results (new files are picked up, stage 4).
+- Some Lua files read files at runtime: `mod.DecodeSjsonFile` on Hades 1's sjson, for example `Enemies.sjson.lua` builds `mod.HadesSjsonEnemiesTable`, which `EnemyData.lua` uses later. That needs `io` in the game, or offline-generated tables.
+
+Library needs (counted calls in ENVY, ModUtil, ReLoad, Chalk): `debug.getinfo` (23), `getfenv` (21), `debug.getupvalue` (18), `setfenv` (17), `load` (10), `debug.upvaluejoin` (7), `debug.setupvalue` (4), `io.open`, `loadfile`, `debug.sethook`, ... `setfenv`/`getfenv` don't exist in plain Lua 5.2, so ENVY must define them through `debug`. Hades II embeds **Lua 5.2** (`strings` on the binary). Homebrew only has 5.4/5.5. For 5.2-accurate offline tests, build 5.2.4 from lua.org into `~/.local/lua52`.
+
+Step 1, the probe: `stage5/probe.lua` logs `_VERSION`, whether each library function exists, and whether `load` with an env table, `io.open` and `debug.getupvalue` actually work. It only appends to `RoomLogic.lua`.
+
+Plan after the probe:
+1. **Runtime shim:** a `rom.*` subset (`mods`, `game = _G`, `log`, `path`, `paths`, `on_import`, `config`/`toml` stand-ins, `data` no-ops), `_PLUGIN`, and a loader that runs the real ENVY, SJSON, ModUtil, Chalk and ReLoad, then the mod's `main.lua`, from files copied into `Content/Scripts/`. If `debug` or `load` is missing, write minimal stand-ins for the parts of ENVY/ModUtil the mod uses instead.
+2. **Offline sjson:** run the mod's `*.sjson.lua` under Lua with the same shim plus a recording `sjson.hook`, and write the outputs.
+3. Skip the mod's in-game installer (`FirstTimeSetup.lua`); do its file copies offline as in stage 4.
