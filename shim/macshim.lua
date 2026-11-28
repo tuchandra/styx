@@ -275,7 +275,7 @@ function rom.data.register_plugin_file( name, path )
 	table.insert( S.registered.plugin, { name = name, path = normalize( path ) } )
 	return true
 end
--- Only used as keys for load_package_overrides_set, so the name itself is enough.
+-- Only used as keys for load_package_overrides_set (names, which the probe interns itself), so the name is enough.
 function rom.data.get_hash_guid_from_string( name ) return name end
 S.packageOverrides = {}
 function rom.data.load_package_overrides_set( name, overrides )
@@ -546,45 +546,16 @@ end
 function S.PreImport( name )
 	fire( S.preImport, name, "pre" )
 end
--- Packages. Hell2Modding's load_package_overrides_set turns one native LoadPackage into a list. The engine loads a
--- map's group package (first MapGroups.sjson match) natively, out of Lua's sight, so after each map load we load
--- the rest of that group's list; Lua LoadPackages calls are expanded directly. Plugins that load a package by its
--- plugins_data path get the bare name; the stage script puts the file in Content/Packages.
-S.mapGroups = {}
-do
-	local groups = loadfile( S.root .. "/map_groups.lua" )
-	if groups ~= nil then
-		S.mapGroups = groups()
-	end
-end
-local function mapGroup( mapName )
-	for _, entry in ipairs( S.mapGroups ) do
-		local pattern, group = entry[1], entry[2]
-		if pattern == mapName or ( string.sub( pattern, -1 ) == "*" and
-			string.sub( mapName, 1, #pattern - 1 ) == string.sub( pattern, 1, -2 ) ) then
-			return group
-		end
-	end
-	return nil
-end
+-- Packages. Hell2Modding's load_package_overrides_set makes the native sgg::GameAssetManager::LoadPackage load a
+-- list in place of one package. On Mac the probe does the same (probe/intern_probe.c), from package_overrides.tsv,
+-- which the offline build writes from S.packageOverrides. That covers every load, including the map group package the
+-- engine loads natively before building a map. Plugins that load a package by its plugins_data path get the bare name
+-- here; install.sh puts the file in Content/Packages.
 local function packageName( name )
 	if type( name ) == "string" and string.sub( normalize( name ), 1, #S.root + 14 ) == S.root .. "/plugins_data/" then
 		return rom.path.filename( name )
 	end
 	return name
-end
-local function expandPackages( names )
-	local out, seen = {}, {}
-	for _, name in ipairs( names ) do
-		name = packageName( name )
-		for _, each in ipairs( S.packageOverrides[name] or { name } ) do
-			if not seen[each] then
-				seen[each] = true
-				table.insert( out, each )
-			end
-		end
-	end
-	return out
 end
 function S.installPackageHooks()
 	if S.baseLoadPackages ~= nil or LoadPackages == nil then
@@ -597,32 +568,18 @@ function S.installPackageHooks()
 			return base( args )
 		end
 		local names = args.Names or { args.Name }
-		local expanded = expandPackages( names )
-		local changed = #expanded ~= #names
+		local renamed, changed = {}, false
 		for i, name in ipairs( names ) do
-			changed = changed or expanded[i] ~= name
+			renamed[i] = packageName( name )
+			changed = changed or renamed[i] ~= name
 		end
 		if not changed then
 			return base( args )
 		end
 		local copy = {}
 		for k, v in pairs( args ) do copy[k] = v end
-		copy.Name, copy.Names = nil, expanded
+		copy.Name, copy.Names = nil, renamed
 		return base( copy )
-	end
-	if OnAnyLoad ~= nil then
-		OnAnyLoad{ function( triggerArgs )
-			local group = mapGroup( triggerArgs.name or "" )
-			local overrides = group and S.packageOverrides[group]
-			if overrides ~= nil then
-				local extra = {}
-				for _, name in ipairs( overrides ) do
-					if name ~= group then table.insert( extra, name ) end
-				end
-				S.log( "package overrides for", triggerArgs.name, group, #extra )
-				base({ Names = extra })
-			end
-		end }
 	end
 end
 

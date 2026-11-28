@@ -395,17 +395,6 @@ if mode == "install" then
 		end
 	end
 
-	-- Map groups as the engine will see them (first match wins), for MacShim's package override emulation.
-	local mapGroupsPath = CONTENT .. "/Game/MapGroups.sjson"
-	local mapGroups = rom.mods["SGG_Modding-SJSON"].decode( readAll( readable( mapGroupsPath ) ) )
-	local groupLines = {}
-	for _, group in ipairs( mapGroups.MapGroups ) do
-		for _, map in ipairs( group.Maps or {} ) do
-			table.insert( groupLines, "\t{ " .. quote( map.Name ) .. ", " .. quote( group.Name ) .. " }," )
-		end
-	end
-	writeAll( STAGING .. "/map_groups.lua", "return {\n" .. table.concat( groupLines, "\n" ) .. "\n}\n" )
-
 	-- Where each file goes in the game's Content folder. Hell2Modding serves plugins_data/<guid>/Content/X as Content/X
 	-- and plugins_data/<guid>/Hell2Modding-SJSON/X as Content/Game/X; on Mac the stage script links them there.
 	local placements, unplaced = {}, {}
@@ -554,6 +543,15 @@ else
 	loadGame()
 	S.recordDecode = nil
 	writeAll( STAGING .. "/decoded_index.lua", "return " .. serialize( decodedIndex ) .. "\n" )
+
+	-- rom.data.load_package_overrides_set as the mod leaves it with a valid install, for the probe's native
+	-- LoadPackage hook (probe/intern_probe.c): one line per package, then the packages to load in its place.
+	local overrideLines = {}
+	for name, list in pairs( S.packageOverrides ) do
+		table.insert( overrideLines, name .. "\t" .. table.concat( list, "\t" ) )
+	end
+	table.sort( overrideLines )
+	writeAll( STAGING .. "/package_overrides.tsv", table.concat( overrideLines, "\n" ) .. "\n" )
 
 	local out = {}
 	for _, path in ipairs( readOrder ) do

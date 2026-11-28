@@ -24,6 +24,11 @@
 // the frame pointer, so raising the frame size (the prologue's sub sp and the epilogue's add sp) from 816 to 4080
 // bytes gives the list 880 entries. Nothing else in the function depends on the frame size.
 //
+// Always on: sgg::GameAssetManager::LoadPackage is hooked to apply the mod's rom.data.load_package_overrides_set
+// lists, as Hell2Modding's hook_LoadPackage does: loading a listed package loads the whole list in its place. The lists
+// come from Content/Scripts/MacShim/package_overrides.tsv (written by the offline build). This is how each region's map
+// group package brings in Hades 1's effects (ModsNikkelMHadesBiomesFxOriginal) and the other shared packages.
+//
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
 // The engine reads interned strings only through sgg::HashGuid::gStringBuffer, and only StringIntern, Lookup and
 // the App constructor's inlined init touch the tables (docs/history.md, stage 8), so replacing the two functions and
@@ -60,6 +65,7 @@ enum : uintptr_t {
     kTempStringsBufferLen = 0x103d0bd60,
     kLoadVoiceBank = 0x1001096d8,  // sgg::AudioManager::LoadVoiceBank(char const*, PackageGroup)
     kLoadBank = 0x1001087f4,       // sgg::AudioManager::LoadBank(eastl::string_view, PackageGroup)
+    kLoadPackage = 0x1001629f4,    // sgg::GameAssetManager::LoadPackage(sgg::HashGuid, sgg::PackageGroup)
     kActors = 0x10444c3a0,         // AudioData::Data + 0x90: eastl::vector<ActorData> (48 bytes, name first)
     kAudioMemoryPoolSize = 0x10601fc80,       // MB; 0 = FMOD without a fixed pool (what Hell2Modding sets)
     kAudioMemoryPoolVoiceSize = 0x10601fc84,  // MB, added to the above
@@ -315,6 +321,79 @@ static void my_load_bank(const char *data, size_t size, uint32_t group) {
     gOrigLoadBank(data, size, group);
 }
 
+// ---- package overrides ----
+
+typedef void (*LoadPackageFn)(void *self, uint32_t name, uint32_t group);
+typedef uint32_t (*StringInternFn)(const char *s, unsigned long length);
+enum { kMaxOverrides = 64, kMaxListed = 16 };
+struct PackageOverride {
+    char *names[kMaxListed + 1];  // the package, then the packages to load in its place
+    int count;                    // entries in names[1..]
+    uint32_t ids[kMaxListed + 1];
+};
+static struct PackageOverride gOverrides[kMaxOverrides];
+static int gOverrideCount;
+static LoadPackageFn gOrigLoadPackage;
+static pthread_once_t gOverrideIdsOnce = PTHREAD_ONCE_INIT;
+static char gImagePath[1024];
+
+// Interned on first use: by then the string table exists (and, in replace mode, is ours).
+static void intern_override_ids(void) {
+    StringInternFn intern = (StringInternFn)G(kStringIntern);
+    for (int i = 0; i < gOverrideCount; i++)
+        for (int j = 0; j <= gOverrides[i].count; j++)
+            gOverrides[i].ids[j] = intern(gOverrides[i].names[j], strlen(gOverrides[i].names[j]));
+}
+
+static void my_load_package(void *self, uint32_t name, uint32_t group) {
+    pthread_once(&gOverrideIdsOnce, intern_override_ids);
+    for (int i = 0; i < gOverrideCount; i++) {
+        if (gOverrides[i].ids[0] != name) continue;
+        logf_("LoadPackage %s: loading %d packages in its place", gOverrides[i].names[0], gOverrides[i].count);
+        for (int j = 1; j <= gOverrides[i].count; j++) gOrigLoadPackage(self, gOverrides[i].ids[j], group);
+        return;
+    }
+    gOrigLoadPackage(self, name, group);
+}
+
+// <app>/Contents/MacOS/<exe> -> <app>/Contents/Resources/Content/Scripts/MacShim/package_overrides.tsv
+static int read_package_overrides(void) {
+    char path[1200];
+    char *macos = strstr(gImagePath, "/Contents/MacOS/");
+    if (!macos) return 0;
+    snprintf(path, sizeof path, "%.*s/Contents/Resources/Content/Scripts/MacShim/package_overrides.tsv",
+             (int)(macos - gImagePath), gImagePath);
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        logf_("package overrides: no %s (mod not installed?); LoadPackage not hooked", path);
+        return 0;
+    }
+    char line[4096];
+    while (fgets(line, sizeof line, f) && gOverrideCount < kMaxOverrides) {
+        line[strcspn(line, "\r\n")] = 0;
+        struct PackageOverride *o = &gOverrides[gOverrideCount];
+        int n = 0;
+        for (char *field = strtok(line, "\t"); field && n <= kMaxListed; field = strtok(NULL, "\t"))
+            o->names[n++] = strdup(field);
+        if (n < 2) continue;
+        o->count = n - 1;
+        gOverrideCount++;
+    }
+    fclose(f);
+    logf_("package overrides: %d lists from %s", gOverrideCount, path);
+    return gOverrideCount > 0;
+}
+
+static void install_package_overrides(void) {
+    if (!read_package_overrides()) return;
+    gOrigLoadPackage = (LoadPackageFn)make_trampoline((uintptr_t)G(kLoadPackage));
+    if (!gOrigLoadPackage || !redirect((uintptr_t)G(kLoadPackage), (void *)my_load_package)) {
+        logf_("package overrides: hooking LoadPackage FAILED");
+        return;
+    }
+    logf_("package overrides: LoadPackage hooked");
+}
+
 static void install_audio_probe(void) {
     gOrigLoadVoiceBank = (LoadVoiceBankFn)make_trampoline((uintptr_t)G(kLoadVoiceBank));
     gOrigLoadBank = (LoadBankFn)make_trampoline((uintptr_t)G(kLoadBank));
@@ -413,7 +492,8 @@ static int find_game_image(void) {
                 return 0;
             }
             gSlide = _dyld_get_image_vmaddr_slide(i);
-            logf_("game image %s, slide %#lx", _dyld_get_image_name(i), (unsigned long)gSlide);
+            snprintf(gImagePath, sizeof gImagePath, "%s", _dyld_get_image_name(i));
+            logf_("game image %s, slide %#lx", gImagePath, (unsigned long)gSlide);
             return 1;
         }
     }
@@ -454,6 +534,7 @@ __attribute__((constructor)) static void init(void) {
     logf_("at load: sInitialized %u, items %u, bytes %u", *(uint8_t *)G(kInitialized), *(uint32_t *)G(kItemCount),
           *(uint32_t *)G(kBufferLen));
     install_sort_score_fix();
+    install_package_overrides();
     if (strcmp(mode, "replace") == 0) gReplaced = install_replacement();
     if (getenv("MPS_AUDIO")) install_audio_probe();
     pthread_t t;

@@ -121,7 +121,7 @@ EOF
   done | grep -vxFf "$BUILD/staging/runtime_reads.txt" >> "$BUILD/staging/vfs_list.txt" || true
   build_shim "$BUILD/MacShim" --config-values "$BUILD/staging/config_values.lua" \
     --vfs-list "$BUILD/staging/vfs_list.txt" --exists-list "$BUILD/staging/exists.txt" \
-    --extra "$BUILD/staging/map_groups.lua" --extra "$BUILD/staging/decoded_index.lua" \
+    --extra "$BUILD/staging/package_overrides.tsv" --extra "$BUILD/staging/decoded_index.lua" \
     --decoded-dir "$BUILD/staging/decoded"
   rm -f "$BUILD/MacShim/plugin_data_sources.lua"
   offline check "$BUILD/MacShim"

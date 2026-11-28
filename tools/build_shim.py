@@ -19,7 +19,7 @@ From the offline passes (tools/offline.lua):
   --vfs-list FILE       lines "VIRTUAL_PATH<TAB>SOURCE_PATH": extra text files served as virtual files
   --exists-list FILE    lines "VIRTUAL_PATH": files that exist in the install, for rom.path.exists and io.open
   --config-values FILE  config_values.lua, the plugins' saved config
-  --extra FILE          another file to put in the folder as-is (map_groups.lua, decoded_index.lua)
+  --extra FILE          another file to put in the folder as-is (package_overrides.tsv, decoded_index.lua)
   --decoded-dir DIR     saved sjson decodes (decoded/NNNN.lua) for MacShim's decode cache
 
 Usage:
