@@ -1,0 +1,25 @@
+{
+  Obstacles = [
+
+    {
+      Name = "MacPortSpikeControlStatue"
+      InheritFrom = "1_BaseInvulnerableObstacle"
+      DisplayInEditor = false
+      Thing =
+      {
+        Graphic = "Tilesets\Tartarus\Tartarus_Statue_HadesWall_01"
+      }
+    }
+
+    {
+      Name = "MacPortSpikeFuryStatue"
+      InheritFrom = "1_BaseInvulnerableObstacle"
+      DisplayInEditor = false
+      Thing =
+      {
+        Graphic = "Tilesets\Tartarus\Tartarus_Statue_Fury_02"
+      }
+    }
+
+  ]
+}
