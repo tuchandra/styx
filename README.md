@@ -5,7 +5,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 ## Status (2026-11-27)
 
 - **Stages 1–4 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room. A hand-ported Hades 1 enemy (Wretched Thug) spawns, is drawn from Hades 1 Bink videos, walks, attacks and dies.
-- **Game install right now:** the stage 5 probe is applied (only appends to `RoomLogic.lua`), on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage5.sh revert`.
+- **Game install right now:** stage 6 is applied (MacShim in `Scripts/MacShim/`, one line added at the top and bottom of `Main.lua` and `RoomLogic.lua`), on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage6.sh revert`.
 - **Next:** see [Open problems](#open-problems).
 
 ## What we know
@@ -182,3 +182,29 @@ Shim design that follows:
 - `rom.on_import` pre/post: inject `MacShim.PreImport("X.lua")` / `MacShim.PostImport("X.lua")` at the top/bottom of the game scripts that matter (`Main.lua`, `RoomLogic.lua`, the mod's lovely targets), using the same offline text patching as `hades2-mac-mods`.
 - Plugin loader: load ENVY, SJSON, Chalk stand-in, ReLoad, ModUtil and the mod in dependency order, each with its own `_ENV`, through `loadfile` from a folder under `Content/Scripts/`. The absolute path is baked in at install time.
 - Offline step (desktop Lua 5.2): expand `modfile.txt`, run `*.sjson.lua` hooks, apply lovely patches, generate `.lua` data files for what the mod reads with `io` at runtime.
+
+### Stage 6: MacShim loads the mod's dependencies in-game (`./stage6.sh`)
+
+MacShim (`shim/macshim.lua`) is a Lua version of the Hell2Modding pieces the mod's dependencies use, modelled on `../ReturnOfModdingBase/src/lua/` and `../Hell2Modding/src/hades2/hades_lua.hpp`:
+- **Plugins:** each gets an `_ENV` whose `__index` is `plugin_G` (a copy of `_G`'s keys that don't start with an uppercase letter, plus `rom`), with `_PLUGIN` (guid, version, dependencies, folder paths). `rom.mods[guid]` is that `_ENV`. `main.lua` runs via `loadfile(path, "t", env)` in dependency order (from each `manifest.json`).
+- **Import hooks:** `rom.on_import.pre/post`. The engine loads `Main.lua` and `RoomLogic.lua` itself, so stage 6 adds a hook line at the top and bottom of each. Everything else is loaded through the global `Import`, which MacShim wraps.
+- **Standard library gaps:** `io.open` reads *virtual files*, text files that `tools/build_shim.py` turns into Lua files returning a string (`vfs/`, `vfs_index.lua`). Writes are dropped. There's an `os` stub and a `require` that serves the standard libraries plus `lpeg`.
+- **lpeg:** SJSON's decoder needs LPeg, a C library Hell2Modding bundles. MacShim uses LuLPeg (`../LuLPeg`, commit `f07f5be`), a pure Lua port. It decodes Hades 1's `Enemies.sjson` (117 KB) in 0.44 s on desktop Lua 5.2.
+- **Other `rom` parts:** `rom.config`/`rom.toml` (for Chalk) keep config in memory, so plugins get their `config.lua` defaults. `rom.data.on_sjson_read_as_string` hooks are recorded but not applied (that needs an offline step). `rom.gui` is a no-op.
+- **Logging:** `MacShim.log` buffers until `RoomLogic.lua` finishes, then logs through `MacPortSpikeLog_shim_<msg>`.
+
+Files:
+- `tools/build_shim.py OUT --lpeg ../LuLPeg/lulpeg.lua PLUGIN_DIR...` builds the folder.
+- `tools/fake_game.lua SHIM_DIR`, run with `~/.local/lua52/bin/lua` (Lua 5.2.4 built from lua.org), is a desktop harness. It removes `io`/`os`/`require` like the game does, stubs `Import`, `LoadPackages` and `OnAnyLoad`, and replays the load order. Build into a `.../Content/Scripts/MacShim` path so `rom.paths.Content()` resolves.
+- `shim/plugins/MacPortSpike-ShimTest` is a test plugin set up like the mod's `main.lua` (ENVY `auto`, `import_as_fallback(game)`, Chalk config, ReLoad loader, `once_loaded.game`). It wraps `StartOver` with `modutil.mod.Path.Wrap` to start runs in `F_Combat01`.
+
+Game install changes:
+- Adds `Scripts/MacShim/`.
+- Adds one line at the top and bottom of `Scripts/Main.lua` (CRLF kept) and `Scripts/RoomLogic.lua`.
+- Undo: `./stage6.sh revert` (restores both files, deletes the folder).
+
+Result: load test (22:52). I launched the game to the main menu and quit it.
+- Every plugin loaded: LuaENVY-ENVY, SGG_Modding-ENVY, ReLoad, Chalk, SJSON (with LuLPeg), DemonDaemon (it read ModUtil's `modfile.txt` from a virtual file), ModUtil and ShimTest.
+- ModUtil's `once_loaded.game` and `on_all_mods_loaded` callbacks ran.
+- No script errors.
+- This also confirms that `loadfile` accepts absolute paths in-game.
