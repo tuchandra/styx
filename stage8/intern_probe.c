@@ -42,6 +42,7 @@ enum : uintptr_t {
     kGStringBuffer = 0x1064b8630,
     kStringsBufferLen = 0x103d0bd50,
     kTempStringsBufferLen = 0x103d0bd60,
+    kLuaMemoryPoolSize = 0x1062ab670,  // MB; default 150; 0 = no fixed pool (what Hell2Modding sets)
 };
 static const uint32_t kOrigSlots = 262144, kOrigBufferBytes = 12582912;
 static const uint32_t kStringsBufferBytes = 7340032, kTempStringsBufferBytes = 262144;
@@ -193,8 +194,14 @@ static int install_replacement(void) {
 static void *observe(void *arg) {
     (void)arg;
     uint32_t last_items = UINT32_MAX;
+    int last_pool = -1;
     unsigned quiet = 0;
     for (;;) {
+        int pool = *(volatile int32_t *)G(kLuaMemoryPoolSize);
+        if (pool != last_pool) {
+            logf_("LuaMemoryPoolSize = %d MB%s", pool, pool < 1 ? " (no fixed pool)" : "");
+            last_pool = pool;
+        }
         uint32_t items = *(volatile uint32_t *)G(kItemCount);
         uint32_t bytes = *(volatile uint32_t *)G(kBufferLen);
         uint64_t sbytes = *(volatile uint64_t *)G(kStringsBufferLen);

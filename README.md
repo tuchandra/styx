@@ -10,7 +10,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`, the Hades 1 
 - **No game file is patched.** The Steam build's entitlements allow injection (`allow-dyld-environment-variables`, `disable-library-validation`, `allow-unsigned-executable-memory`): Supergiant supports modding, and this is the Mac equivalent of Hell2Modding's DLL.
 - **The probe is required.** Launched through Steam (no probe), stage 7 with full text hangs on the title screen.
 
-**Game install right now:** `damage_meter` plus stage 7 with **all English mod text** (`STAGE7_TEXT_EXCLUDE= ./stage7.sh apply`). Launch it with `tools/probe_launch.sh start replace <log-name>`, not Steam. `./stage7.sh revert` restores vanilla (mind the checkpoint rule).
+**Game install right now:** `damage_meter` plus stage 7 with **all English mod text** (`STAGE7_TEXT_EXCLUDE= ./stage7.sh apply`). Launch it with `tools/probe_launch.sh start replace <log-name> /LuaMemoryPoolSize=0`, not Steam. `./stage7.sh revert` restores vanilla (mind the checkpoint rule).
 
 **Next steps:**
 1. Play-test a run into the mod's regions (gameplay is the user's). Expect silent Hades 1 music (audio banks) and missing tethers; see [Open problems](#open-problems).
@@ -241,3 +241,7 @@ Results:
 | 3 | stage 7, all English text | observe | Hang on the title screen at exactly **262,144 / 262,144** slots, bytes 80%; `sample`: `ReadTextData` → `StringIntern` |
 | 4 | same | replace | Menu with the mod's logo, 275,152 strings. Profile load passes the map-load hang, then hits item 6 above ("Corrupted Save Data") |
 | 5 | same, rebuilt with item 6's fix | replace | **Profile3 → Crossroads; the mod shows its "installation successful" screen.** 277,247 strings, no script errors, no overflows |
+| play-test 2 (user) | same | replace | A full Tartarus run: shop, Megaera, boss; 284,150 strings. Hades 1 god voice lines and shop music are silent (audio banks); Aphrodite's and Megaera's lines play. On death, loading `Hub_Main` fails with Lua `not enough memory` → "Corrupted Save Data" (see below) |
+| 6 | same | replace + `/LuaMemoryPoolSize=0` | The probe sees the option go 150 → 0 at 0.4 s, before Lua starts |
+
+**Lua heap cap.** `ScriptManager::InitLua` puts all of Lua in one TLSF pool of `sgg::ConfigOptions::LuaMemoryPoolSize` MB (default **150**). The pool is created once, so the run → Hub load (which, unlike a profile load, keeps the Lua state) runs out. If the option is < 1, Lua uses the system allocator with no cap. Hell2Modding sets it to 0 ("mods will hit the limit otherwise"); on Mac the engine's own command-line option `/LuaMemoryPoolSize=0` does the same.

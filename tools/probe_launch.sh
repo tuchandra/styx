@@ -2,7 +2,9 @@
 # Launch Hades II directly (not through Steam) with the stage 8 intern probe injected, wait for the main menu,
 # and leave it running. The game's entitlements allow DYLD_INSERT_LIBRARIES, so the install is untouched.
 # Usage:
-#   tools/probe_launch.sh start <observe|replace> <log-name>   # log: stage8/logs/<log-name>.log
+#   tools/probe_launch.sh start <observe|replace> <log-name> [game options]   # log: stage8/logs/<log-name>.log
+#     Game options are /Name=value engine options. /LuaMemoryPoolSize=0 lifts the 150 MB Lua heap cap (as
+#     Hell2Modding does); the mod needs it for a full run.
 #   tools/probe_launch.sh quit
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,17 +24,19 @@ quit_game() {
 case "${1:-}" in
   start)
     mode=$2 name=$3
+    shift 3
     if pgrep -x "Hades II" >/dev/null; then echo "Hades II is already running." >&2; exit 1; fi
     [ -f "$DYLIB" ] || { echo "build $DYLIB first (stage8/build.sh)" >&2; exit 1; }
     log="$PWD/stage8/logs/$name.log"
     rm -f "$log"
     t=$(date +%s)
     DYLD_INSERT_LIBRARIES="$DYLIB" MPS_LOG="$log" MPS_INTERN_MODE="$mode" \
-      "$EXE" >"$PWD/stage8/logs/$name.stdout.txt" 2>&1 &
+      "$EXE" "$@" >"$PWD/stage8/logs/$name.stdout.txt" 2>&1 &
     for _ in $(seq 1 20); do
       sleep 1
       if [ "$(stat -f '%m' "$GAME_LOG")" -gt "$t" ] && grep -q 'Launch took' "$GAME_LOG"; then break; fi
     done
+    grep -o 'ConfigOption: LuaMemoryPoolSize.*' "$GAME_LOG" || true
     grep -o 'Launch took.*' "$GAME_LOG" || echo "HUNG: no 'Launch took' within 20 s"
     pgrep -x "Hades II" >/dev/null && echo "running" || echo "NOT running (crashed?)"
     grep -E 'replace|OVERFLOW|failed|UUID|not found' "$log" || true
