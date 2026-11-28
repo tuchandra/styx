@@ -5,7 +5,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 ## Status (2026-11-27)
 
 - **Stages 1–4 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room. A hand-ported Hades 1 enemy (Wretched Thug) spawns, is drawn from Hades 1 Bink videos, walks, attacks and dies.
-- **Game install right now:** stage 4 is applied, on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage4.sh revert` (see run checkpoints under Safety and undo).
+- **Game install right now:** the stage 5 probe is applied (only appends to `RoomLogic.lua`), on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage5.sh revert`.
 - **Next:** see [Open problems](#open-problems).
 
 ## What we know
@@ -153,3 +153,5 @@ Plan after the probe:
 1. **Runtime shim:** a `rom.*` subset (`mods`, `game = _G`, `log`, `path`, `paths`, `on_import`, `config`/`toml` stand-ins, `data` no-ops), `_PLUGIN`, and a loader that runs the real ENVY, SJSON, ModUtil, Chalk and ReLoad, then the mod's `main.lua`, from files copied into `Content/Scripts/`. If `debug` or `load` is missing, write minimal stand-ins for the parts of ENVY/ModUtil the mod uses instead.
 2. **Offline sjson:** run the mod's `*.sjson.lua` under Lua with the same shim plus a recording `sjson.hook`, and write the outputs.
 3. Skip the mod's in-game installer (`FirstTimeSetup.lua`); do its file copies offline as in stage 4.
+
+Applied 2026-11-27 22:38 (stage 4 reverted first; Profile3 had loaded into the Training Grounds, not the run checkpoint). Save backup: `../save-backups/hades2-20261127-223828-pre-stage5`.
