@@ -1,0 +1,49 @@
+# History: how we got here (2026-11-27/28)
+
+A condensed log of the spike, stage by stage. The full play-by-play is in git history (README.md before commit "Compact docs"). Logs from stage 8 runs are in `stage8/logs/` (not committed).
+
+## Stages 1–4: file drops and hand-ported Lua (11-27)
+
+Vanilla Lua and file drops only, no loader.
+1. **Stage 1.** A new `.pkg` loads through `LoadPackages`, and a new sjson file in `Game/Obstacles` is picked up. `MacPortSpikeLog` logging was born here.
+2. **Stage 2.** Hades 1's `A_Combat01` loads as a hub room (the mod's `.thing_bin`, Hades 1's `.map_text`, a MapGroup). Found: the first MapGroup match wins; hub rooms need `EnterHubRoomPresentation`.
+3. **Stage 3.** `A_Combat01` as a run room, with an Erebus encounter, a Zeus boon and an exit door into vanilla `F_Combat01`. Enemies drew black until `BiomeF` was loaded.
+4. **Stage 4.** A hand-ported Wretched Thug spawns, attacks and dies. The glitches (lingering body, no spawn-in) came from mod code we'd skipped. A resumed checkpoint kept a broken encounter, which led to the checkpoint rule.
+
+**Conclusion:** hand-porting doesn't scale, so run the real mod.
+
+## Stage 5: probe the game's Lua (11-27)
+
+The game's Lua is plain 5.2 with the full `debug` library, `load`, `loadfile` and `string.dump`. It has no `io`, `os`, `require` or `package`. ENVY can run as-is, but the rest of Hell2Modding (`rom.*`, file reads, sjson hooks, Lovely patches) has to be supplied in Lua or done offline.
+
+## Stage 6: MacShim loads the dependencies in-game (11-27)
+
+MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin in-game. A `modutil.mod.Path.Wrap` on `StartOver` redirected a run. Found: `loadfile` takes absolute paths, and the scripts rerun when a profile loads.
+
+## Stage 7: Zagreus' Journey through MacShim (11-27/28)
+
+- **Dependencies.** The latest Thunderstore versions are used, because the mod's listed minimum versions conflict (SharedKeepsakePort 1.5.0 needs GodsAPI 2.1+). They're kept in `../thunderstore-deps/`.
+- **Load test 1.** All 14 plugins loaded, then the mod ran out of Lua memory: in-game LuLPeg decoding sjson peaked at ~250 MB. Fixed with the offline decode cache.
+- **Load test 2.** The Lua side ran without errors: "Mod loaded successfully!"
+- **User launch.** It hung on the title screen at full CPU in `ReadTextData` → `StringIntern`. That's the string-intern limit.
+- **Text bisection.** With no mod text, it launched. With only the trait, screen, misc and subtitle text, it launched. Adding the help text, codex or dialogue hung it.
+- **Play-test 1.** With the text trimmed, the menu worked, but the profile load hung in `StringIntern` from the map and texture loaders. Trimming text isn't enough; the table itself has to grow.
+- **"Corrupted Save Data".** The mod's `OnAnyLoad` read a cache file the offline pass hadn't seen. The engine reports *any* Lua error during a load as corrupted save data. Fixed by serving the mod's whole `cache/` folder.
+
+## Stage 8: the injected dylib, memory pools and audio (11-28)
+
+- **Binary analysis.** Only `StringIntern`, `Lookup` and the `App` constructor touch the intern tables. Everything else reads strings through the `gStringBuffer` pointer. So replacing two functions and redirecting one pointer is the whole change. (Windows needs mid-function hooks for this; Mac doesn't.)
+- **Tests 1–5.**
+  - Vanilla fills 233,925 of 262,144 slots (89%).
+  - With all English mod text, observe mode hangs at exactly 262,144.
+  - Replace mode launches with 275,152 strings, and Profile3 loads into the Crossroads with the mod's "installation successful" screen.
+- **Play-test 2.** A full Tartarus run works. On death, the Hub load failed with Lua "not enough memory" (the engine's 150 MB Lua pool). Fixed with `/LuaMemoryPoolSize=0`.
+- **Audio.**
+  - God voices were silent: the engine only loads voice banks named in `Audio.sjson` Actors. Fixed by adding actors (`tools/add_voice_actors.py`).
+  - Music banks were dropped (`rom.audio.load_bank`). They're now loaded through `LoadPackages`, which also loads a same-named bank.
+- **FMOD crash and freeze.**
+  - An intermittent segfault on an FMOD thread, then a 10-minute freeze with 1,147 `FMOD error 38 - Not enough memory`. The fixed 115 + 500 MB FMOD pool was exhausted.
+  - A bisect with `MPS_SKIP_BANKS` didn't reproduce the crash, because the pool ran out at a slightly different point each run.
+  - Fixed with `/AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`, as Hell2Modding does: 0 FMOD errors since.
+- **Play-test 4.** No freezes; voices play, but there's no music. The mod names tracks by FMOD GUID, and the engine asks FMOD for `event:{guid}`, which fails silently. Fixed with a dyld interpose of `getEvent` that strips `event:`, as Hell2Modding does.
+- **Play-test 5.** Tartarus music, the shop theme and the Megaera boss music play. The fight is smooth, and death → Crossroads works.
