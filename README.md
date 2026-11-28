@@ -213,3 +213,41 @@ Result: run (22:54). The user loaded their profile and walked out of the Trainin
 - The plugins loaded twice: at game start and again when the profile loaded (22:53:30 and 22:53:49). The engine seems to run the scripts again, in a fresh Lua state, when a profile loads. Plugins have to be fine with that, as they would be under Hell2Modding, where the same hooks fire.
 
 Reverted (22:58), with the profile checkpoint in vanilla `F_Combat06`. Stage 6 changes no room data, so that's safe.
+
+### Stage 7: Zagreus' Journey through MacShim (`./stage7.sh`)
+
+Goal: run the real mod (`../Hades-II-HadesBiomes` at 1.3.1, `src/` and `data/` unchanged) with all its dependencies.
+
+**Dependencies.** The mod's three remaining dependencies pull in three more. A mod manager installs the newest version of each dependency, not the listed minimum, and the listed ones clash (SharedKeepsakePort 1.5.0 calls GodsAPI with `internalKeepsakeName`, which GodsAPI 2.0.7 reads as `internalBoonName`). So stage 7 uses the latest from Thunderstore (2026-11-27), in `../thunderstore-deps/`: zannc-GodsAPI 2.1.5, zannc-KeepsakeExtender 2.0.4, zannc-SharedKeepsakePort 1.5.0, NikkelM-Cosmetics_API 3.0.2, NikkelM-Music_Maker_API 1.1.0, NikkelM-Hades_OST_for_the_Music_Maker 1.5.4. None of them needs more native features than the mod.
+
+**What the mod needs beyond stage 6**, and how stage 7 handles it:
+
+| Mod needs | Stage 7 |
+|---|---|
+| First-time setup: copies Hades 1 videos, maps, banks and sjson into `plugins_data`, from inside sjson hooks | Runs offline, for real (desktop pass below). Copies are recorded, not done |
+| 49+ `sjson.hook` edits (Hell2Modding applies them as the engine reads each file) | Applied offline to the vanilla file; the result replaces it in `Content/Game` |
+| `register_sjson_file`, `register_plugin_file`, Hell2Modding's scan of `plugins_data/<guid>/Hell2Modding-SJSON/` | Files hard-linked into `Content/Game/...` and `Content/...` (`placements.tsv`) |
+| `load_package_overrides_set` (biome package also loads Fx/RoomManager/Dev packages) | MacShim expands Lua `LoadPackages` calls, and after each map load (`OnAnyLoad`) loads the rest of that map group's list (`map_groups.lua` from the hooked `MapGroups.sjson`) |
+| A package loaded by its `plugins_data` path (SharedKeepsakePort) | MacShim passes the bare name; the `.pkg` goes into `Content/Packages/{1080p,720p}` |
+| Lovely patches (mod: `CombatLogic`, `EncounterLogic`; Cosmetics_API: 5 files; KeepsakeExtender: `KeepsakeLogic`) | `tools/apply_lovely.py`, a port of lovely-lib's pattern patches (`../lovely-lib` at Hell2Modding's pin `19f5a98`) |
+| `io` reads at runtime (13 files, 1 MB: Hades 1 sjson, the mod's hidden config and `.cfg`) | Virtual files, found by the runtime pass |
+| `rom.path.exists`/`io.open` checks on ~2,400 installed files | `exists_index.lua` |
+| Chalk config that persists (`firstTimeSetup` turns false after the install) | `config_values.lua`, saved by the install pass |
+| `rom.audio.load_bank` (Hades 1 music and ambience), `rom.tethers.add` | Not done: logged as unsupported. Music in Hades 1 regions will be missing |
+| ImGui config window | None. The config is fixed at build time |
+
+A Hell2Modding detail that matters: `rom.path.combine` skips non-string arguments (ReturnOfModdingBase `path.cpp`). GodsAPI and the OST mod pass `rom.paths.Content` without calling it, so their hook paths are relative and never fire under Hell2Modding either. MacShim matches that.
+
+**The offline passes** (`tools/offline.lua`, desktop Lua 5.2). They load the same MacShim folder the game will load, at the same virtual paths (`Content/Scripts/MacShim/...`), but with real file access. Reads come from the game installs, and every write lands in `stage7/build/staging/`. They run the game's real `Main.lua` and `RoomLogic.lua` (with everything they `Import`), so plugins see the real game data. Engine natives are stubbed: every name the scripts call but never define, plus a few return values (`GetConfigOptionValue` returns false, so `RunData.lua` loads the full game, not the demo; `randomint` returns its low bound). `thread` runs nothing, since no time passes.
+- `install`: with `firstTimeSetup = true` and the Hades 1 path set, the mod runs its own uninstall and install. Then each recorded sjson hook runs on the vanilla file, in engine folder order (the mod finishes its install in the last `Animations` hook). Result: "Finished mod installation and first time setup". 62 hooked files, 1,398 recorded copies (4 GB, mostly Bink videos), 481 registered sjson files. About 3 minutes, mostly LuLPeg decoding large Hades II files.
+- `runtime`: loads again with the saved config and hidden config. The mod logs "Mod loaded successfully! (took 5.4s)". It records the 13 files the mod reads, which become virtual files.
+- `check`: loads the final in-game folder with the in-game shim's file access (virtual files and the exists index only). The mod reports a valid installation.
+
+`./stage7.sh build` runs all of this and touches nothing in the game. `./stage7.sh apply` then:
+- backs up saves (`../save-backups/hades2-<ts>-pre-stage7`),
+- adds 2,413 files to `Content` with `tools/place_files.py`: Bink videos, maps, packages, sjson and banks. They're hard links to the Hades 1 install, the mod repo's `data/` or the staging folder, so they use no extra disk (the disk has 13 GB free). It refuses to replace any existing file,
+- replaces 62 vanilla `Content/Game/**/*.sjson` files with their hooked versions (originals moved to `stage7/state/placed/orig/`),
+- adds `Scripts/MacShim/` (the built folder),
+- applies the lovely patches to 8 scripts and adds the stage 6 hook lines to `Main.lua`/`RoomLogic.lua` (originals in `stage7/state/orig/Scripts/`).
+
+Undo: `./stage7.sh revert`, which deletes every added file (from `stage7/state/placed/added.txt`), moves the 62 originals back, restores the 10 scripts and deletes `Scripts/MacShim/`. Fallbacks: `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game; it doesn't remove added Movies/Maps/Packages files) or Steam → Verify integrity.
