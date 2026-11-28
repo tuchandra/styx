@@ -22,6 +22,7 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 
 ## Testing
 
+- The launcher app (`launcher/`, README "Play") is a front end for the same scripts, plus a settings file outside Content (`~/Library/Application Support/ZagreusJourneyMac/settings.lua`) that MacShim reads; writing it isn't a game-file change. Don't open the app while the user is playing: it takes focus.
 - Claude may launch and quit the game for load tests. With stage 7 applied: `./play.sh` or `tools/probe_launch.sh start replace <log-name>` (adds the probe and `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`; a Steam launch hangs), and `tools/probe_launch.sh quit`. `tools/launch_check.sh` (Steam) is for vanilla installs only. Gameplay is the user's.
 - Rebuild the probe only with `tools/build_probe.sh` (never overwrite the loaded dylib in place).
 - Profile loads: when the user allows it, Claude may click PLAY → a profile (Profile3 for load tests; Profile4 is the user's test slot) (`tools/click.c`; README Pitfalls, "Driving the game"). Only when the user isn't using the computer: screenshot first (`screencapture -x`), and ask if another app is in front.

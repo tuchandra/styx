@@ -15,12 +15,20 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Doesn't work yet:**
 - **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
-- **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). Settings are fixed at build time; see [Settings](#changing-the-mods-settings).
+- **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
 
-**Untested:** Asphodel, Elysium, Styx, the Surface, and the bosses after Megaera.
+**Untested:** Asphodel, Elysium, Styx, the Surface, and the bosses after Megaera. The launcher's start region and mod settings (2026-11-28) are unit-tested offline but not yet in the game, and need a rebuild and reinstall first.
 
 ## Play
+
+**With the launcher app:** `launcher/build.sh` once (or after changing it), then `open launcher/ZJLauncher.app`. Keep the app inside this repo: it finds the scripts by walking up from its own location.
+- **Play** backs up the saves, then runs `play.sh`. **Close game** runs `tools/probe_launch.sh quit`.
+- **Next run starts in** Tartarus, Asphodel, Elysium or Styx (see [Settings](#changing-the-mods-settings)).
+- **Mod settings**: the toggles from the mod's config.
+- **Install**: build and install, rebuild and reinstall, or remove (`stage7.sh`). The output appears in the log box.
+
+**From the terminal:**
 
 ```
 ./play.sh
@@ -93,7 +101,7 @@ Three pieces stand in for Hell2Modding.
 | `rom.audio.load_bank` | MacShim loads a package of the same name, which also loads `Audio/Desktop/<name>.bank` | Works |
 | FMOD `getEvent` hook (GUID events) | dyld `__interpose` in the probe | Works |
 | `rom.tethers.add` | None; logged and skipped | **Missing** |
-| ImGui settings overlay | Settings fixed at build time | **Missing** |
+| ImGui settings overlay | The launcher app writes a settings file MacShim reads at launch | Not yet tested in-game |
 
 ## Changing the mod's settings
 
@@ -104,16 +112,18 @@ The settings are the ones in `../Hades-II-HadesBiomes/src/config.lua`:
 - Cheats: unlock incantations, cosmetics or keepsakes.
 - Debugging.
 
-In-game, MacShim serves them from `Content/Scripts/MacShim/config_values.lua`, which the build writes. With the game quit, editing a value there should take effect on the next launch. This is **untested**, and it's lost on the next `apply`. A proper override (a file read by `./stage7.sh build`) is on the list below.
+The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `stage7.sh apply` puts its path in `MacShimSettings` on the `Main.lua` hook line.
+- **Mod settings** in it override `config_values.lua` when the plugins load, so they take effect at the next launch. They're all read by the mod's Lua at runtime, so no rebuild is needed. The launcher leaves out the debugging section and the fresh-file speedrun option (it can break a real save's progression).
+- **`startRegion`** is read at every run start. MacShim wraps `StartNewRun`: when the mod's Crossroads door starts a run (`StartingBiome = "Tartarus"`, no room name or bounty), it switches `StartingBiome` and marks the earlier regions as reached (`EnteredBiomes`, `BiomesReached`). This is how the mod's own debug region trials do it (`BountyData.lua`, `…BasePackageBountyBiome*`). The run starts with no boons. Vanilla runs, bounties and the fresh-file run aren't touched.
+- Offline check: `~/.local/lua52/bin/lua tools/test_launcher_settings.lua <scratch dir>`.
 
 ## Next steps
 
 1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
-2. **Play the later regions.** Asphodel and beyond load more music banks and maps, and the later bosses have custom code. Reaching them needs beating Megaera, or a test hook that starts a run in a given room (`StartOver` takes `args.StartingRoomName`; see history, stage 3).
-3. **A launcher app**, like `../hades2-mac-mods/launcher`: a SwiftUI app of about 640 lines with a build script. Ours would launch the game's executable directly, as `play.sh` does, show install status, and apply or revert the mod. It could also offer a **start-in-region** option for testing (`StartOver` with `args.StartingRoomName`, set through a MacShim flag). A Steam launch option (`DYLD_INSERT_LIBRARIES=… %command%`) is an untested alternative.
-4. **A settings override file** for the build, in place of the ImGui overlay.
-5. **Other languages:** `STAGE7_TEXT_LANGS="en fr …" ./stage7.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
-6. **Publish** (see below).
+2. **Test the launcher in the game.** With the game closed: launcher → Rebuild and reinstall (picks up the MacShim change), then Play. Check that the settings file loads (`loadfile` outside `Content` is untested), that "Next run starts in: Asphodel" works, and that Goddess Mode takes effect.
+3. **Play the later regions** with the start-region option. Asphodel and beyond load more music banks and maps, and the later bosses have custom code.
+4. **Other languages:** `STAGE7_TEXT_LANGS="en fr …" ./stage7.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
+5. **Publish** (see below).
 
 ## Pitfalls, traps and quirks
 
@@ -123,6 +133,10 @@ In-game, MacShim serves them from `Content/Scripts/MacShim/config_values.lua`, w
 - **The probe is tied to one game build** (UUID `35CD2E50-…`; addresses come from `nm`). After a Hades II update it logs a UUID mismatch and does nothing, so the game hangs as if launched from Steam. The fix is to look up the new addresses. A Steam update or "Verify integrity" can also overwrite installed files, so revert and re-apply afterwards.
 - **Rebuild the probe only with `tools/build_probe.sh`.** It builds to a temp file and renames it into place. Overwriting the dylib a running game has loaded can crash it.
 - **A pass means the engine logged `Launch took`.** The Lua side can finish while the engine hangs afterwards.
+
+**The launcher**
+- **"Next run starts in" persists** until you set it back to Tartarus. It applies to every Zagreus' Journey run, and later regions start with no boons.
+- **It's a thin front end:** it runs the same scripts, with `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` added to PATH, since GUI apps get a minimal one. If a script fails, the reason is in the log box.
 
 **Saves**
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
@@ -169,6 +183,7 @@ In-game, MacShim serves them from `Content/Scripts/MacShim/config_values.lua`, w
 ## Safety and undo
 
 - **Save backups.** `./stage7.sh apply` copies the saves to `../save-backups/hades2-<timestamp>-pre-stage7/`. The oldest backup, from before any of this work, is `hades2-20261127-213540` (saves plus Steam userdata). To restore one: quit the game, then copy its `Hades II/` folder back into `~/Library/Application Support/Supergiant Games/`.
+- **Launcher backups.** Every Play copies the saves to `../save-backups/hades2-<timestamp>-launcher/` (~10 MB each). It keeps the newest 20 of those and deletes older ones; it never touches other backups.
 - **Undo paths:** `./stage7.sh revert`; `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
 - **Stages 1–6** are earlier experiments. Each has `./stageN.sh apply` and `revert`; none is applied now.
 
@@ -189,6 +204,8 @@ The repo contains only our code: MacShim, the build and install scripts, and the
 | File | What it does |
 |---|---|
 | `play.sh` | Launch the game with the mod (probe and memory options) |
+| `launcher/` | The launcher app (SwiftUI). `launcher/build.sh` builds `launcher/ZJLauncher.app` |
+| `tools/test_launcher_settings.lua` | Offline check of MacShim's settings overlay and start region |
 | `stage7.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
 | `shim/macshim.lua` | MacShim, the Lua side of Hell2Modding |
 | `tools/offline.lua` | The offline `install`, `runtime` and `check` passes |
