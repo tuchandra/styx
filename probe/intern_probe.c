@@ -24,6 +24,10 @@
 // the frame pointer, so raising the frame size (the prologue's sub sp and the epilogue's add sp) from 816 to 4080
 // bytes gives the list 880 entries. Nothing else in the function depends on the frame size.
 //
+// Always on: sgg::Obstacle::IsObscuring returns false for an obstacle with no animation (pAnim, offset 0x110, null),
+// as Hell2Modding's hook_sgg_Obstacle_IsObscuring does. One of its paths reads this->pAnim unchecked, and some of the
+// mod's obstacles have none: the game crashed (SIGSEGV reading 0x98) after the Asterius miniboss in Elysium.
+//
 // Always on: sgg::GameAssetManager::LoadPackage is hooked to apply the mod's rom.data.load_package_overrides_set
 // lists, as Hell2Modding's hook_LoadPackage does: loading a listed package loads the whole list in its place. The lists
 // come from Content/Scripts/MacShim/package_overrides.tsv (written by the offline build). This is how each region's map
@@ -41,6 +45,7 @@
 #include <mach/mach.h>
 #include <pthread.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,6 +71,7 @@ enum : uintptr_t {
     kLoadVoiceBank = 0x1001096d8,  // sgg::AudioManager::LoadVoiceBank(char const*, PackageGroup)
     kLoadBank = 0x1001087f4,       // sgg::AudioManager::LoadBank(eastl::string_view, PackageGroup)
     kLoadPackage = 0x1001629f4,    // sgg::GameAssetManager::LoadPackage(sgg::HashGuid, sgg::PackageGroup)
+    kIsObscuring = 0x10023d270,    // sgg::Obstacle::IsObscuring(sgg::Thing*)
     kActors = 0x10444c3a0,         // AudioData::Data + 0x90: eastl::vector<ActorData> (48 bytes, name first)
     kAudioMemoryPoolSize = 0x10601fc80,       // MB; 0 = FMOD without a fixed pool (what Hell2Modding sets)
     kAudioMemoryPoolVoiceSize = 0x10601fc84,  // MB, added to the above
@@ -321,6 +327,26 @@ static void my_load_bank(const char *data, size_t size, uint32_t group) {
     gOrigLoadBank(data, size, group);
 }
 
+// ---- Obstacle::IsObscuring guard ----
+
+// The original starts: mov w8, #0; cbz x1, <return w8>; cmp x1, x0; b.eq <return w8>; then its prologue. The branches
+// are PC-relative, so instead of a trampoline we do those two checks here and enter the original at its prologue
+// (+16), which runs the rest of the function and returns to us.
+typedef bool (*IsObscuringFn)(void *self, void *thing);
+static const uint32_t kIsObscuringStart[4] = {0x52800008, 0xb40003a1, 0xeb00003f, 0x54000360};
+
+static bool my_is_obscuring(void *self, void *thing) {
+    if (!thing || thing == self) return false;
+    if (*(void **)((char *)self + 0x110) == NULL) return false;  // pAnim
+    return ((IsObscuringFn)((uintptr_t)G(kIsObscuring) + 16))(self, thing);
+}
+
+static void install_is_obscuring_guard(void) {
+    int ok = memcmp((const void *)G(kIsObscuring), kIsObscuringStart, sizeof kIsObscuringStart) == 0 &&
+             redirect((uintptr_t)G(kIsObscuring), (void *)my_is_obscuring);
+    logf_("Obstacle::IsObscuring: null-animation guard %s", ok ? "installed" : "NOT installed (unexpected code)");
+}
+
 // ---- package overrides ----
 
 typedef void (*LoadPackageFn)(void *self, uint32_t name, uint32_t group);
@@ -534,6 +560,7 @@ __attribute__((constructor)) static void init(void) {
     logf_("at load: sInitialized %u, items %u, bytes %u", *(uint8_t *)G(kInitialized), *(uint32_t *)G(kItemCount),
           *(uint32_t *)G(kBufferLen));
     install_sort_score_fix();
+    install_is_obscuring_guard();
     install_package_overrides();
     if (strcmp(mode, "replace") == 0) gReplaced = install_replacement();
     if (getenv("MPS_AUDIO")) install_audio_probe();
