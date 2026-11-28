@@ -153,6 +153,11 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 **Saves**
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
 - **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. Before `revert`, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. Data fixes don't reach a room that's already saved.
+- **A crash after taking damage loses the run** (vanilla Hades II's rule against reloading to undo damage):
+  - At each room's start the game writes the checkpoint and sets `ProfileN.v.sav` to `SGB1 12 00 00 00 01`.
+  - The first hit in the room sets the last byte to `00` (`DamageHero` → `InvalidateCheckpoint`). The "exits unlocked" save sets it back.
+  - So a crash in between loads the Training Grounds instead of the room.
+  - To undo that after one of *our* crashes: before loading the profile, copy `ProfileN.v.sav.bak` (the room-start flag) over `ProfileN.v.sav` with the game closed. The room then restarts from its beginning. Done once, for Asterius (2026-11-28).
 - **Saves sync through Steam Cloud,** modded state included.
 - **Test profiles:** Profile4 is the user's main test slot: a copy of Profile2, which is further into the game (2026-11-28; backup `hades2-20261128-145925-pre-profile4`). Profile3 is the early-game slot used for load tests. To copy a slot, copy `ProfileN.sav`, `ProfileN_Temp.sav`, `ProfileN.v.sav`, `ProfileN.sjson` and `ProfileN.ctrls` to the new number with the game closed. The files don't record their slot number.
 
