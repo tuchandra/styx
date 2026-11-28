@@ -171,4 +171,6 @@ Prep findings (vanilla Hades II Lua):
 
 Save risk: `StartOver` writes a run checkpoint pointing at `A_Combat01`. Don't revert while that run is in progress. Either finish the test by going through the door into `F_Combat01` (the checkpoint then points at a vanilla room) or dying, or restore the pre-stage3 save backup after reverting.
 
+Applied 2026-11-27 22:12. Save backup: `../save-backups/hades2-20261127-221213-pre-stage3`.
+
 Test: load the test profile, walk out of the Training Grounds into a run, clear the room, pick up the reward, take the door.
