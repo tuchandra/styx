@@ -9,6 +9,8 @@
 //                    (2,097,152 slots, 64 MB of strings), like Hell2Modding's hook_sgg_HashGuid_StringIntern.
 //   MPS_AUDIO=1      also log every sgg::AudioManager::LoadVoiceBank / LoadBank call (through trampolines that call
 //                    the originals) and dump the voice-bank actor list (AudioData::Data mActors) once it's filled.
+//   MPS_SKIP_BANKS / MPS_SKIP_VOICE   comma-separated names (a trailing * matches a prefix): with MPS_AUDIO=1, those
+//                    LoadBank / LoadVoiceBank calls are logged and skipped, to bisect which load breaks FMOD.
 //
 // Addresses are link-time addresses from `nm` for one build (UUID below); the dylib refuses any other build.
 // The engine reads interned strings only through sgg::HashGuid::gStringBuffer, and only StringIntern, Lookup and
@@ -234,13 +236,35 @@ typedef void (*LoadBankFn)(const char *, size_t, uint32_t);
 static LoadVoiceBankFn gOrigLoadVoiceBank;
 static LoadBankFn gOrigLoadBank;
 
+// Does `name` (length n) match one of the comma-separated patterns in env var `var`? "Foo*" matches a prefix.
+static int env_matches(const char *var, const char *name, size_t n) {
+    const char *list = getenv(var);
+    while (list && *list) {
+        const char *end = strchr(list, ',');
+        size_t len = end ? (size_t)(end - list) : strlen(list);
+        if (len && list[len - 1] == '*' ? (n >= len - 1 && memcmp(name, list, len - 1) == 0)
+                                        : (n == len && memcmp(name, list, len) == 0))
+            return 1;
+        list = end ? end + 1 : NULL;
+    }
+    return 0;
+}
+
 static void my_load_voice_bank(const char *name, uint32_t group) {
+    if (name && env_matches("MPS_SKIP_VOICE", name, strlen(name))) {
+        logf_("audio: SKIPPED LoadVoiceBank(\"%s\")", name);
+        return;
+    }
     logf_("audio: LoadVoiceBank(\"%s\", group %u)%s", name ? name : "(null)", group & 0xff,
           name && !is_actor(name) ? "  NOT AN ACTOR: the engine will skip it" : "");
     gOrigLoadVoiceBank(name, group);
 }
 
 static void my_load_bank(const char *data, size_t size, uint32_t group) {
+    if (env_matches("MPS_SKIP_BANKS", data, size)) {
+        logf_("audio: SKIPPED LoadBank(\"%.*s\")", (int)size, data);
+        return;
+    }
     logf_("audio: LoadBank(\"%.*s\", group %u)", (int)size, data, group & 0xff);
     gOrigLoadBank(data, size, group);
 }
