@@ -337,6 +337,37 @@ do
 		S.configValues = values()
 	end
 end
+
+-- Launcher settings (launcher/, README "Launcher"): a Lua file outside Content that the launcher app writes, at the
+-- path stage7.sh apply puts in MacShimSettings. Read fresh each time, so a change applies without reinstalling:
+--   return { startRegion = "Asphodel", config = { ["<plugin>.cfg"] = { ["section|key"] = value } } }
+-- config overrides config_values.lua when plugins load (so at launch); startRegion is read at each run start.
+function S.readSettings()
+	if MacShimSettings == nil then
+		return {}
+	end
+	local chunk = loadfile( MacShimSettings, "t", {} )
+	if chunk == nil then
+		return {}
+	end
+	local ok, settings = pcall( chunk )
+	if not ok or type( settings ) ~= "table" then
+		S.log( "launcher settings unreadable", tostring( settings ) )
+		return {}
+	end
+	return settings
+end
+do
+	local overrides = S.readSettings().config
+	if type( overrides ) == "table" then
+		for name, values in pairs( overrides ) do
+			S.configValues[name] = S.configValues[name] or {}
+			for key, value in pairs( values ) do
+				S.configValues[name][key] = value
+			end
+		end
+	end
+end
 S.configFiles = {}
 local configFile = {}
 configFile.__index = configFile
@@ -592,6 +623,39 @@ function S.installPackageHooks()
 	end
 end
 
+-- Start a Zagreus' Journey run in a later region (launcher setting startRegion), the way the mod's own region trials
+-- do (BountyData.lua, ModsNikkelMHadesBiomes_BasePackageBountyBiome*): StartingBiome plus RunOverrides that mark the
+-- earlier regions as reached. Only the mod's run door is redirected: StartOver passes StartingBiome = "Tartarus" and
+-- no room name or bounty. Wrapped again whenever RunLogic.lua reruns (profile loads redefine StartNewRun).
+S.regionsBefore = {
+	Asphodel = { "Tartarus" },
+	Elysium = { "Tartarus", "Asphodel" },
+	Styx = { "Tartarus", "Asphodel", "Elysium" },
+}
+function S.wrapStartNewRun()
+	if StartNewRun == nil or StartNewRun == S.startNewRunWrapper then
+		return
+	end
+	local base = StartNewRun
+	S.startNewRunWrapper = function( prevRun, args )
+		local region = S.readSettings().startRegion
+		local before = S.regionsBefore[region]
+		if before ~= nil and type( args ) == "table" and args.StartingBiome == "Tartarus" and args.RoomName == nil
+			and args.ActiveBounty == nil then
+			local overrides = {}
+			for k, v in pairs( args.RunOverrides or {} ) do overrides[k] = v end
+			overrides.EnteredBiomes = #before
+			overrides.BiomesReached = {}
+			for _, biome in ipairs( before ) do overrides.BiomesReached[biome] = true end
+			args.StartingBiome = region
+			args.RunOverrides = overrides
+			S.log( "launcher: run starts in", region )
+		end
+		return base( prevRun, args )
+	end
+	StartNewRun = S.startNewRunWrapper
+end
+
 function S.PostImport( name )
 	if name == "RoomLogic.lua" then
 		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (docs/history.md, stage 7: memory cap).
@@ -610,6 +674,7 @@ function S.PostImport( name )
 	end
 	if name == "RoomLogic.lua" then
 		S.installPackageHooks()
+		S.wrapStartNewRun()
 		if not S.canEmit then
 			S.flushLog()
 		end

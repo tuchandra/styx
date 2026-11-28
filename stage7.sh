@@ -20,6 +20,8 @@ DEPS="$HERE/../thunderstore-deps"
 MOD="$HERE/../Hades-II-HadesBiomes"
 LPEG="$HERE/../LuLPeg/lulpeg.lua"
 SHIM_DIR="$CONTENT/Scripts/MacShim"
+# Written by the launcher app (launcher/): start region and mod settings. Outside Content, so it can change any time.
+SETTINGS="$HOME/Library/Application Support/ZagreusJourneyMac/settings.lua"
 # Latest Thunderstore versions (a mod manager installs the newest, not the listed minimum; docs/history.md, stage 7).
 PLUGINS=(
   "$DEPS/LuaENVY-ENVY-1.2.1"
@@ -159,7 +161,7 @@ apply() {
 
   # Hell2Modding loads plugins just before Main.lua runs, then fires pre-import for it (as stage 6).
   add_line top "$CONTENT/Scripts/Main.lua" \
-    "MacShimRoot = \"$SHIM_DIR\"; local macShimOk, macShimErr = pcall( function() assert( loadfile( MacShimRoot .. \"/macshim.lua\" ) )(); MacShim.Start() end ); MacShimBootError = not macShimOk and tostring( macShimErr ) or nil"
+    "MacShimRoot = \"$SHIM_DIR\"; MacShimSettings = \"$SETTINGS\"; local macShimOk, macShimErr = pcall( function() assert( loadfile( MacShimRoot .. \"/macshim.lua\" ) )(); MacShim.Start() end ); MacShimBootError = not macShimOk and tostring( macShimErr ) or nil"
   add_line bottom "$CONTENT/Scripts/Main.lua" 'if MacShim then MacShim.PostImport( "Main.lua" ) end'
   add_line top "$CONTENT/Scripts/RoomLogic.lua" 'if MacShim then MacShim.PreImport( "RoomLogic.lua" ) end'
   add_line bottom "$CONTENT/Scripts/RoomLogic.lua" \
