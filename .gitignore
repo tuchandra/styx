@@ -6,3 +6,5 @@ stage*/state/
 .DS_Store
 # Created by stage7.sh build: offline passes and the in-game MacShim folder
 stage*/build/
+# Stage 8 probe and launch logs
+stage8/logs/
