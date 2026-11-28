@@ -358,7 +358,10 @@ function S.readSettings()
 	return settings
 end
 do
-	local overrides = S.readSettings().config
+	local settings = S.readSettings()
+	local overrides = settings.config
+	S.log( "launcher settings", MacShimSettings ~= nil and loadfile( MacShimSettings ) ~= nil and "found" or "none",
+		"startRegion", tostring( settings.startRegion ) )
 	if type( overrides ) == "table" then
 		for name, values in pairs( overrides ) do
 			S.configValues[name] = S.configValues[name] or {}
