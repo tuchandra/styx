@@ -21,7 +21,7 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Fixed, awaiting a play-test:** entering Asphodel (`X_Intro`) crashed the game; the probe now patches it (Pitfalls, "The engine").
 
-**Untested:** Asphodel, Elysium, Styx, the Surface, and the bosses after Megaera. The launcher's start region and mod settings (2026-11-28) are unit-tested offline but not yet in the game, and need a rebuild and reinstall first.
+**Untested:** Asphodel, Elysium, Styx, the Surface, and the bosses after Megaera. The launcher's start region and mod settings are installed, but not yet play-tested.
 
 ## Play
 
@@ -125,7 +125,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 ## Next steps
 
 1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
-2. **Test the launcher in the game.** With the game closed: launcher → Rebuild and reinstall (picks up the MacShim change), then Play. Check that the settings file loads (`loadfile` outside `Content` is untested), that "Next run starts in: Asphodel" works, and that Goddess Mode takes effect.
+2. **Test the launcher in the game.** Installed, and MacShim reads its settings file (load test: the game log shows `MacPortSpikeLog_shim_launcher_settings_found_…`). Still to try: the Play button, "Next run starts in: Asphodel", and Goddess Mode.
 3. **Play the later regions** with the start-region option. Asphodel and beyond load more music banks and maps, and the later bosses have custom code.
 4. **Other languages:** `STAGE7_TEXT_LANGS="en fr …" ./stage7.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
 5. **Publish** (see below).
