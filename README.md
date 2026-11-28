@@ -172,6 +172,23 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 ## Engine facts
 
+**Hell2Modding's other engine hooks** (reviewed 2026-11-28 against `../Hell2Modding` `a800697`). None of these needs porting now:
+- **Covered another way:**
+  - package overrides (`LoadPackage`): MacShim;
+  - sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`): files placed in `Content`;
+  - string table and FMOD hooks: the probe;
+  - memory pools: engine options.
+- **Not needed for this mod:**
+  - Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`): Hell2Modding's own Lua shares the game's;
+  - ImGui and input hooks;
+  - 3D model remap and outline APIs (`DoDraw3D`, `thing_draw_outline`), which the mod doesn't call;
+  - hot-reload guards (`ReadAllAnimationData`, `LoadAllModelAndAnimationData`);
+  - analytics, freeze-detector and crash-reporter suppression;
+  - `IsContentFolderModified`.
+- **One crash guard, apparently not needed on Mac:** `Obstacle::IsObscuring` returns false for an obstacle with no animation. The Mac build already null-checks that pointer before using it (`ldr x8, [x0, #1312]; cbz x8`). If it does crash there, `crash_report.py` will show it.
+- **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Presumably the Windows build overruns the same list without its stack check catching it. This is untested.
+
+
 - **The game's Lua** is 5.2 with the full `debug` library, `load`, `loadfile` (absolute paths), `coroutine` and `bit32`. It has no `io`, `os`, `require` or `package`. ENVY builds `setfenv`/`getfenv` from `debug`.
 - **The string-intern table** (`sgg::HashGuid::StringIntern`) uses linear probing: 262,144 slots over a 12 MB buffer. A full table loops forever; a full buffer logs an error. Vanilla fills 89% at the menu. The mod needs ~285,000 slots during a run.
 - **Memory pools** (`sgg::ConfigOptions`, settable as `/Name=value` on the command line): `LuaMemoryPoolSize` defaults to 150 MB; `AudioMemoryPoolSize` + `AudioMemoryPoolVoiceSize` default to 115 + 500 MB. A value of 0 means no fixed pool.
