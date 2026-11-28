@@ -21,10 +21,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`, the Hades 1 
 3. Undo: Steam → Verify integrity. A Steam update also wipes the patch.
 4. Reference: `extend_sgg_sBufferLen_max_size` and `hook_sgg_HashGuid_StringIntern` in `../Hell2Modding/src/main.cpp`. They also have mid-function hooks (`g_sgg_sBuffer_mid_hooks`), probably for other code that reads the buffer directly. Not traced yet.
 
-**Game install right now:**
-- `damage_meter` (from `../hades2-mac-mods`) plus **stage 7 applied**, with the trimmed text set. Undo: `./stage7.sh revert`.
-- It reaches the main menu, but loading a profile hangs.
-- Profile3 (the test profile) was last loaded into the vanilla Crossroads (`Hub_PreRun`) and hung while loading the map, so its checkpoint isn't in a modded room. Reverting is safe.
+**Game install right now:** `damage_meter` only (from `../hades2-mac-mods`). Stage 7 was reverted on 2026-11-28 (launch check OK, 5.7 s). `./stage7.sh build` output is still in `stage7/build/`, so `./stage7.sh apply` can reapply it without rebuilding.
 
 ## How stage 7 works
 
@@ -150,7 +147,7 @@ The passes:
 
 ## Safety and undo
 
-- **Save backups.** Each `./stageN.sh apply` backs up saves into `../save-backups/hades2-<ts>-pre-stageN/`. The oldest (before any spike work) is `../save-backups/hades2-20261127-213540` (saves plus Steam userdata 1145350). To restore: quit the game, then copy `Hades II/` back into `~/Library/Application Support/Supergiant Games/`. The text bisection left ~20 `pre-stage7` backups (135 MB in all); the older ones can be pruned.
+- **Save backups.** Each `./stageN.sh apply` backs up saves into `../save-backups/hades2-<ts>-pre-stageN/`. The oldest (before any spike work) is `../save-backups/hades2-20261127-213540` (saves plus Steam userdata 1145350). To restore: quit the game, then copy `Hades II/` back into `~/Library/Application Support/Supergiant Games/`. Also kept: `hades2-20261128-000608-pre-stage7`, the saves before play-test 1. The other stage backups were deleted on 2026-11-28.
 - **Reverting.** `./stageN.sh revert` restores everything the stage changed. Stages refuse to apply while another stage is applied or the game is running.
 - **Run checkpoints.** Every room entered saves a checkpoint (`ProfileN_Temp.sav`), and launching resumes it. A checkpoint keeps its own copy of the room and encounter tables, so data fixes don't reach an already-saved room. Before reverting, make sure the checkpoint isn't in a modded room: go through a door into a vanilla room, or use pause → Undo Night.
 - **Test profile:** Profile3.
