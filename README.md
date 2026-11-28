@@ -134,8 +134,6 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 ## Pitfalls, traps and quirks
 
-- **The mod can't save files in the game.** MacShim drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
-
 **Launching**
 - **A Steam launch hangs with the mod installed.** Without the probe, the engine's string table (262,144 slots) overflows and loops forever on the title screen. Without the pool options, Lua or FMOD runs out of memory later.
 - **`DYLD_*` variables are stripped by any SIP-protected program** in the launch chain: `nohup` and other `/usr/bin` tools. `probe_launch.sh` runs the game's executable directly. That works with Steam running, and the game doesn't relaunch itself through Steam.
@@ -148,6 +146,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 - **It's a thin front end:** it runs the same scripts, with `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` added to PATH, since GUI apps get a minimal one. If a script fails, the reason is in the log box.
 
 **Saves**
+- **The mod can't save files in the game.** MacShim drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
 - **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. Before `revert`, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. Data fixes don't reach a room that's already saved.
 - **A crash after taking damage loses the run** (vanilla Hades II's rule against reloading to undo damage):
