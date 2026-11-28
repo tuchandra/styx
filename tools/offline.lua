@@ -137,6 +137,14 @@ end
 shimIo.write = realIo.write
 shimIo.read = realIo.read
 
+-- ZJ_LPEG_SO: a native LPeg (C, built for Lua 5.2) for the install and runtime passes, in place of LuLPeg, which is
+-- pure Lua and slow. It changes only the parser, not the output. The game itself always uses LuLPeg.
+local nativeLpeg
+local lpegSo = realOs.getenv( "ZJ_LPEG_SO" )
+if lpegSo ~= nil and lpegSo ~= "" and mode ~= "check" then
+	nativeLpeg = assert( package.loadlib( lpegSo, "luaopen_lpeg" ) )()
+end
+
 -- Match the game's globals (docs/history.md, stage 5), then give the shim its io/os/loadfile through MacShim's own tables.
 for _, name in ipairs( { "io", "os", "require", "package", "loadstring", "unpack", "setfenv", "getfenv", "module" } ) do
 	_G[name] = nil
@@ -221,6 +229,10 @@ end
 
 MacShimRoot = ROOT
 assert( mappedLoadfile( ROOT .. "/macshim.lua" ) )()
+if nativeLpeg ~= nil then
+	MacShim.preload.lpeg = function() return nativeLpeg end
+	print( "native LPeg " .. tostring( nativeLpeg.version() ) .. " from " .. lpegSo )
+end
 local S = MacShim
 local rom = S.rom
 

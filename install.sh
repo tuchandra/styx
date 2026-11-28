@@ -19,6 +19,10 @@ LUA="$HOME/.local/lua52/bin/lua"
 DEPS="$HERE/../thunderstore-deps"
 MOD="$HERE/../Hades-II-HadesBiomes"
 LPEG="$HERE/../LuLPeg/lulpeg.lua"
+# Native LPeg for the offline install and runtime passes, if built (README "Install from scratch"); much faster than
+# LuLPeg. ZJ_LPEG_SO= (empty) forces LuLPeg. The game always uses LuLPeg.
+LPEG_SO="${ZJ_LPEG_SO-$HERE/../lpeg-1.0.2/lpeg.so}"
+[[ -n "$LPEG_SO" && -f "$LPEG_SO" ]] || LPEG_SO=""
 SHIM_DIR="$CONTENT/Scripts/MacShim"
 # Written by the launcher app (launcher/): start region and mod settings. Outside Content, so it can change any time.
 SETTINGS="$HOME/Library/Application Support/ZagreusJourneyMac/settings.lua"
@@ -83,9 +87,43 @@ build_shim() {
 }
 
 offline() {
-  "$LUA" "$HERE/tools/offline.lua" "$1" "$SHIM_DIR" "$2" "$BUILD/staging" "$H1" > "$BUILD/$1.log" 2>&1 \
+  ZJ_LPEG_SO="$LPEG_SO" "$LUA" "$HERE/tools/offline.lua" "$1" "$SHIM_DIR" "$2" "$BUILD/staging" "$H1" > "$BUILD/$1.log" 2>&1 \
     || { tail -20 "$BUILD/$1.log" >&2; echo "offline $1 pass failed, see $BUILD/$1.log" >&2; exit 1; }
   tail -1 "$BUILD/$1.log"
+}
+
+# The install pass (14 s with native LPeg, ~3 min without) depends only on: the install shim (MacShim, plugin code, LuLPeg, install config), the
+# plugins' data folders, offline.lua, the Lua binary, and the vanilla Hades II / Hades 1 files it reads. If none of
+# those changed, reuse its output. Data folders and game files are fingerprinted by path, size and mtime; code by hash.
+# ZJ_NO_CACHE=1 always reruns it.
+install_pass_key() {
+  local sources
+  sources="$("$LUA" -e "for _, d in pairs(dofile('$BUILD/install-shim/plugin_data_sources.lua')) do print(d) end" | sort)"
+  {
+    (cd "$BUILD/install-shim" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256)
+    shasum -a 256 "$HERE/tools/offline.lua" "$LUA" ${LPEG_SO:+"$LPEG_SO"}
+    while read -r dir; do
+      [[ -n "$dir" ]] && find "$dir" -type f -exec stat -f '%N %z %m' {} + | sort
+    done <<< "$sources"
+    find "$CONTENT/Scripts" "$CONTENT/Game" "$H1/Content" -type f -not -path "$SHIM_DIR/*" -exec stat -f '%N %z %m' {} + | sort
+  } | shasum -a 256 | cut -d' ' -f1
+}
+
+install_pass() {
+  local cache="$HERE/install/cache/install-pass" key
+  key="$(install_pass_key)"
+  if [[ -z "${ZJ_NO_CACHE-}" && -f "$cache/key" && "$(cat "$cache/key")" == "$key" ]]; then
+    cp -Rc "$cache/staging" "$BUILD/staging"
+    cp "$cache/install.log" "$BUILD/install.log"
+    echo "install pass: reused (inputs unchanged; ZJ_NO_CACHE=1 reruns it)"
+    return
+  fi
+  offline install "$BUILD/install-shim"
+  rm -rf "$cache"
+  mkdir -p "$cache"
+  cp -Rc "$BUILD/staging" "$cache/staging"   # APFS clones: no extra disk space until one copy changes
+  cp "$BUILD/install.log" "$cache/install.log"
+  echo "$key" > "$cache/key"
 }
 
 build() {
@@ -102,7 +140,7 @@ return {
 }
 EOF
   build_shim "$BUILD/install-shim" --config-values "$BUILD/install_config.lua"
-  offline install "$BUILD/install-shim"
+  install_pass
   # Audio (README "Engine facts"): the engine only loads voice banks named in Audio.sjson's Actors, so list the
   # mod's. And place the Hades OST mod's bank, which it loads from its plugins_data with rom.audio.load_bank;
   # MacShim serves load_bank by loading the same-named bank from Content/Audio/Desktop.
