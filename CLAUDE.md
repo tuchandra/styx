@@ -5,7 +5,8 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 ## Neighbouring folders (in `~/code/hades/`)
 
 - `../Hades-II-HadesBiomes/` — Zagreus' Journey source (PC mod, needs Hell2Modding). Prebuilt packages and maps are in `data/Content/`. The `.git` is 9 GB.
-- `../thunderstore-deps/` — the mod's dependencies, latest Thunderstore versions (docs/history.md, stage 7). Downloaded code: read it, pass paths as arguments, don't run tools from inside it.
+- `../thunderstore-deps/` — the mod's dependencies, latest Thunderstore versions (docs/history.md, stage 7), fetched by `tools/fetch_deps.sh`. Downloaded code: read it, pass paths as arguments, don't run tools from inside it.
+- Pinned versions of every external input live in `deps.sh`; `tools/check.sh` verifies them.
 - `../Hell2Modding/`, `../ReturnOfModdingBase/` (pin `6933605`), `../lovely-lib/` (pin `19f5a98`) — the native loader's source, the reference for what the modloader mimics.
 - `../LuLPeg/` (`f07f5be`) — pure Lua LPeg, bundled into the modloader.
 - `../lpeg-1.0.2/` — C LPeg built for Lua 5.2 (`lpeg.so`); the offline build passes use it when present (README, "Build speed").

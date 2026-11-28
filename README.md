@@ -43,7 +43,7 @@ How we got here: [docs/history.md](docs/history.md).
 
 ## Install from scratch
 
-**On a fresh Mac.** These commands set up everything the build needs. They were checked on 2026-11-28. Everything goes in one parent folder, here `~/code/hades`. The scripts only need the other folders to sit next to this repo.
+**On a fresh Mac.** These commands set up everything the build needs. Every pinned version and checksum is in `deps.sh`. They were checked on 2026-11-28. Everything goes in one parent folder, here `~/code/hades`. The scripts only need the other folders to sit next to this repo.
 
 1. **Both games, from Steam:** Hades II and Hades (the Mac version). Launch each once.
    - enginepatch only works with one Hades II build. Check you have it: `dwarfdump --uuid ~/Library/Application\ Support/Steam/steamapps/common/Hades\ II/Hades\ II.app/Contents/MacOS/Hades\ II` must print `35CD2E50-2D78-3A63-835B-3EB1224C6D65`.
@@ -70,19 +70,11 @@ How we got here: [docs/history.md](docs/history.md).
      && git checkout -q FETCH_HEAD && cd ..
    git clone https://github.com/pygy/LuLPeg.git && git -C LuLPeg checkout -q f07f5be
    ```
-5. **The mod's 13 dependencies,** at the versions tested. Each one goes in `thunderstore-deps/<namespace>-<name>-<version>/`:
+5. **The mod's 13 dependencies,** from Thunderstore:
    ```
-   mkdir -p thunderstore-deps && cd thunderstore-deps
-   for pkg in LuaENVY/ENVY/1.2.1 SGG_Modding/ENVY/1.2.1 SGG_Modding/SJSON/1.0.3 SGG_Modding/Chalk/2.1.2 \
-       SGG_Modding/ReLoad/1.0.3 SGG_Modding/DemonDaemon/1.1.1 SGG_Modding/ModUtil/4.0.1 zannc/GodsAPI/2.1.5 \
-       zannc/KeepsakeExtender/2.0.4 zannc/SharedKeepsakePort/1.5.0 NikkelM/Cosmetics_API/3.0.2 \
-       NikkelM/Music_Maker_API/1.1.0 NikkelM/Hades_OST_for_the_Music_Maker/1.5.4; do
-     dir="$(echo "$pkg" | tr / -)"
-     curl -fL -o "$dir.zip" "https://thunderstore.io/package/download/$pkg/" && mkdir "$dir" && unzip -q "$dir.zip" -d "$dir" && rm "$dir.zip"
-   done
-   cd ..
+   mac-port-spike/tools/fetch_deps.sh
    ```
-   These are the newest versions, not the mod's listed minimums, which conflict (docs/history.md, stage 7). Keep these exact versions: `install.sh` names each folder.
+   It downloads each package at the version pinned in `deps.sh`, checks the download against the pinned SHA-256, and unzips it into `thunderstore-deps/<namespace>-<name>-<version>/`. It prints each URL and folder, and skips packages already there. These are the newest versions, not the mod's listed minimums, which conflict (docs/history.md, stage 7).
 6. **Native LPeg** (optional; the build takes ~40 s with it, ~3.5 min without):
    ```
    curl -fLO https://www.inf.puc-rio.br/~roberto/lpeg/lpeg-1.0.2.tar.gz
@@ -91,7 +83,8 @@ How we got here: [docs/history.md](docs/history.md).
      && cc -O2 -bundle -undefined dynamic_lookup -I"$HOME/.local/lua52/include" lpcap.c lpcode.c lpprint.c lptree.c lpvm.c -o lpeg.so \
      && cd ..
    ```
-7. **Build and install** (below). Then optionally build the launcher with `mac-port-spike/launcher/build.sh`.
+7. **Check:** `mac-port-spike/tools/check.sh` lists anything still missing or at the wrong version, and how to fix it. `install.sh build` runs it first too.
+8. **Build and install** (below). Then optionally build the launcher with `mac-port-spike/launcher/build.sh`.
 
 The result, in `~/code/hades/`: `mac-port-spike/`, `Hades-II-HadesBiomes/`, `thunderstore-deps/` (13 folders), `LuLPeg/` and `lpeg-1.0.2/`.
 
@@ -294,6 +287,9 @@ The repo contains only our code: the modloader, the build and install scripts, a
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
 | `enginepatch/enginepatch.c` | The enginepatch dylib. Env: `ENGINEPATCH_LOG`; `ENGINEPATCH_INTERN_MODE=observe\|replace`; `ENGINEPATCH_AUDIO=1` logs audio; `ENGINEPATCH_SKIP_BANKS`/`ENGINEPATCH_SKIP_VOICE` skip loads, for bisecting |
+| `deps.sh` | Every pinned input: Thunderstore packages (with SHA-256), mod and LuLPeg commits, Lua/LPeg downloads, the Hades II build ID |
+| `tools/check.sh` | Checks that everything the build needs is present and at the pinned version; `--quiet` prints only problems |
+| `tools/fetch_deps.sh` | Downloads the Thunderstore packages, checksum-verified |
 | `tools/crash_report.py` | Summarises the newest crash: stack, room, enginepatch log |
 | `tools/build_enginepatch.sh` | Builds enginepatch; safe while the game runs |
 | `tools/launch.sh` | `start <observe\|replace> <log-name> [options]`, `quit` |
