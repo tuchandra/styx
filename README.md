@@ -4,24 +4,19 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`, the Hades 1 
 
 ## Start here (status 2026-11-28)
 
-**Where we are.** The real mod (1.3.1, unchanged) and its 13 dependencies load and run inside the game's Lua through **MacShim**, our Lua stand-in for Hell2Modding (stage 7). Its install and data edits run offline on the desktop. **But the game isn't playable with it**, because of a fixed engine limit:
+**Where we are.** The real mod (1.3.1, unchanged) and its 13 dependencies run in the native Mac game. **A profile loads into the Crossroads with all the mod's English text and the mod reports a successful installation** (2026-11-28, test 5).
+- **MacShim** (stage 7) is our Lua stand-in for Hell2Modding. The mod's install and data edits run offline on the desktop.
+- **`stage8/intern_probe.c`** (stage 8) is a dylib the game loads through `DYLD_INSERT_LIBRARIES`. It replaces the engine's string-intern table, whose 262,144 slots the mod overflows, with one 8× larger.
+- **No game file is patched.** The Steam build's entitlements allow injection (`allow-dyld-environment-variables`, `disable-library-validation`, `allow-unsigned-executable-memory`): Supergiant supports modding, and this is the Mac equivalent of Hell2Modding's DLL.
+- **The probe is required.** Launched through Steam (no probe), stage 7 with full text hangs on the title screen.
 
-- The engine interns every name and text key it loads into a 12 MB buffer with a 262,144-slot hash table. When the table is full, its lookup loops forever.
-- Hell2Modding raises both 8× in memory. The mod's data fills the table, so the stock Mac engine hangs:
-  - with all the mod's text: on the title screen, in `ReadTextData`;
-  - with the text trimmed: on a black screen when a profile loads, in `LoadMapData` and texture loading.
-- Details: [Open problems](#open-problems) item 1.
+**Game install right now:** `damage_meter` plus stage 7 with **all English mod text** (`STAGE7_TEXT_EXCLUDE= ./stage7.sh apply`). Launch it with `tools/probe_launch.sh start replace <log-name>`, not Steam. `./stage7.sh revert` restores vanilla (mind the checkpoint rule).
 
-**Next step: stage 8, raise the string-intern limits in the Mac binary.**
-1. Disassemble `sgg::HashGuid::StringIntern` in `Hades II.app/Contents/MacOS/Hades II` (arm64; symbols are present: `sample` shows names). Find the 12 MB buffer check (`0xC00000`/`0xC00001`), the table size (`262,144`, mask `0x3FFFF`) and the static arrays (`sBuffer`, `sHashes`, `sIndices`, `sBufferLen`, `sItemCount`).
-2. Pick the smallest change:
-   - edit the executable on disk (bigger arrays, new mask and limits), or
-   - inject a dylib at launch (`DYLD_INSERT_LIBRARIES`) that replaces `StringIntern`, as Hell2Modding does.
-   Both need the app re-signed ad hoc (`codesign --force --sign -`), since the hardened runtime blocks injection and edits invalidate the signature.
-3. Undo: Steam → Verify integrity. A Steam update also wipes the patch.
-4. Reference: `extend_sgg_sBufferLen_max_size` and `hook_sgg_HashGuid_StringIntern` in `../Hell2Modding/src/main.cpp`. They also have mid-function hooks (`g_sgg_sBuffer_mid_hooks`), probably for other code that reads the buffer directly. Not traced yet.
-
-**Game install right now:** `damage_meter` only (from `../hades2-mac-mods`). Stage 7 was reverted on 2026-11-28 (launch check OK, 5.7 s). `./stage7.sh build` output is still in `stage7/build/`, so `./stage7.sh apply` can reapply it without rebuilding.
+**Next steps:**
+1. Play-test a run into the mod's regions (gameplay is the user's). Expect silent Hades 1 music (audio banks) and missing tethers; see [Open problems](#open-problems).
+2. Add the other languages back (`STAGE7_TEXT_LANGS`). They'll raise the item count; the probe log shows the headroom.
+3. Make launching normal: a Steam launch option (`DYLD_INSERT_LIBRARIES=… %command%`) or a small launcher app, so you don't need the terminal.
+4. Fold the probe's `replace` mode into a proper stage 8 (`stage8.sh`), and add a check that refuses a different game build (the UUID check already does this).
 
 ## How stage 7 works
 
@@ -80,9 +75,9 @@ The passes:
 
 ## Open problems
 
-1. **The engine's string-intern limit (blocker).** Details are in [Start here](#start-here-status-2026-11-28) and the stage 7 log.
-   - **Mechanism.** `sgg::HashGuid::StringIntern` is a linear-probe table of 262,144 slots over a 12 MB buffer. Full table = infinite loop; `sample "Hades II"` shows a thread pinned in `StringIntern`.
-   - **How full it gets.** Vanilla English has ~38,000 text ids. The mod's non-text data (animations, units, obstacles…) uses up almost all the remaining room: only ~230 new text ids fit, and any map load after that overflows it.
+1. **The engine's string-intern limit: solved by the stage 8 probe** (needs the probe at every launch). See [Stage 8](#stage-8-enlarge-the-string-intern-table-from-an-injected-dylib-2026-11-28).
+   - **Mechanism.** `sgg::HashGuid::StringIntern` is a linear-probe table of 262,144 slots over a 12 MB buffer. Full table = infinite loop; `sample "Hades II"` shows a thread pinned in `StringIntern`. A full buffer only logs an error and returns 0.
+   - **How full it gets.** Vanilla: 233,925 slots (89.2%) at the main menu, ~236,000 in the Crossroads. With the mod and all English text: 275,152 at the menu, 277,247 in the Crossroads. Bytes stay at ~82% of 12 MB, text at 50% of the 7 MB `sStringsBuffer`.
 2. **Audio banks** (`rom.audio.load_bank`): Hades 1 music and ambience in its regions will be silent.
 3. **Tethers** (`rom.tethers.add`): e.g. crystal enemies' tethers won't draw.
 4. **No in-game config UI.** The config is fixed at build time.
@@ -103,7 +98,7 @@ The passes:
 | `load_package_overrides_set` | MacShim expands `LoadPackages` and loads the map group's extra packages on each map load | Loads; not played |
 | Lovely patches (mod, Cosmetics_API, KeepsakeExtender) | `tools/apply_lovely.py` on the script files | Applied (15 patches, files parse) |
 | `io` reads at runtime | Virtual files + exists index + decode cache | Works |
-| String-intern limits raised 8× | **None** | **Blocker** |
+| String-intern limits raised 8× | `stage8/intern_probe.c` (dylib via `DYLD_INSERT_LIBRARIES`) replaces `StringIntern`/`Lookup` | Works (stage 8 test 5) |
 | `rom.audio.load_bank`, `rom.tethers.add` | None | Logged as unsupported |
 | ImGui config | Build-time config values | Fixed config |
 
@@ -147,7 +142,7 @@ The passes:
 
 ## Safety and undo
 
-- **Save backups.** Each `./stageN.sh apply` backs up saves into `../save-backups/hades2-<ts>-pre-stageN/`. The oldest (before any spike work) is `../save-backups/hades2-20261127-213540` (saves plus Steam userdata 1145350). To restore: quit the game, then copy `Hades II/` back into `~/Library/Application Support/Supergiant Games/`. Also kept: `hades2-20261128-000608-pre-stage7`, the saves before play-test 1. The other stage backups were deleted on 2026-11-28.
+- **Save backups.** Each `./stageN.sh apply` backs up saves into `../save-backups/hades2-<ts>-pre-stageN/`. The oldest (before any spike work) is `../save-backups/hades2-20261127-213540` (saves plus Steam userdata 1145350). To restore: quit the game, then copy `Hades II/` back into `~/Library/Application Support/Supergiant Games/`. Also kept: `hades2-20261128-000608-pre-stage7`, the saves before play-test 1; `hades2-20261128-101441-pre-stage8` (before stage 8's profile loads) and `hades2-20261128-101632-pre-stage7` (before stage 8 test 4). The other stage backups were deleted on 2026-11-28.
 - **Reverting.** `./stageN.sh revert` restores everything the stage changed. Stages refuse to apply while another stage is applied or the game is running.
 - **Run checkpoints.** Every room entered saves a checkpoint (`ProfileN_Temp.sav`), and launching resumes it. A checkpoint keeps its own copy of the room and encounter tables, so data fixes don't reach an already-saved room. Before reverting, make sure the checkpoint isn't in a modded room: go through a door into a vanilla room, or use pause → Undo Night.
 - **Test profile:** Profile3.
@@ -166,6 +161,9 @@ The passes:
 | `tools/place_files.py` | Hard-links/replaces placements in `Content` and reverts them |
 | `tools/apply_lovely.py` | Lovely pattern patches on script files (port of lovely-lib `19f5a98`) |
 | `tools/launch_check.sh` | Launch to the main menu, pass if `Launch took` within 10 s, quit |
+| `stage8/intern_probe.c` | Dylib: logs the intern table's fill level (`observe`) or replaces it with an 8× table (`replace`). Build: `clang -std=c2x -arch arm64 -dynamiclib -O2 -o stage8/build/intern_probe.dylib stage8/intern_probe.c` |
+| `tools/probe_launch.sh` | `start <observe\|replace> <log-name>`: launch the exe directly with the probe, wait for `Launch took`, leave it running; `quit`. Logs in `stage8/logs/` |
+| `tools/click.c` | Click a screen point, to drive menus (`clang -framework ApplicationServices -o stage8/build/click tools/click.c`). Needs Accessibility for the terminal; bring the game to the front first (`osascript -e 'tell application "System Events" to set frontmost of process "Hades II" to true'`). Profile3's slot is at (878, 470) and PLAY at (447, 548) on this 1512×982 screen. Only use it when the user isn't using the computer |
 | `tools/fake_game.lua` | Stage 6 desktop harness (superseded by `offline.lua`) |
 | `tools/sjson.py`, `paths.py`, `add_map_group.py`, `analyze_map.py` | SJSON reader/writer and helpers from stages 1–4 |
 | `check_h1.py` | Checks that the Hades 1 files the mod's setup copies exist on Mac |
@@ -219,3 +217,27 @@ Results:
    - the codex (319 ids);
    - the help text (boon/item names, 1,279 ids).
 5. **Play-test 1 (user, 11-28 00:09):** main menu OK. Loading the profile hung on a black screen after `World::Begin -> Hub_PreRun`, with loader threads in `StringIntern` from `MapData::LoadMapData` and `Read2DTextureWithName`. Any map load overflows the table, so trimming text isn't enough; the limit has to be raised (stage 8).
+6. **Profile-load reads (11-28, found in stage 8 test 4).** The mod's `OnAnyLoad` handler reads `cache/sjsonLoads.sjson`, which the runtime pass never saw (it only covers the main-menu load). MacShim's exists index made `io.open` return an empty file, and `read("*a")` returned `nil`, so the mod errored. The engine reports any Lua error during a profile load as **"Corrupted Save Data"** (`SaveErrorCorrupt`); the save itself was fine. Fixed: the build serves every file in the mod's `cache/` folder, and `read("*a")` returns `""` at end of file. The failed load rewrote `Profile3.sav`; it was restored from `hades2-20261128-101632-pre-stage7`.
+
+### Stage 8: enlarge the string-intern table from an injected dylib (2026-11-28)
+
+**What the Mac binary does** (from `llvm-objdump`; symbols are present, though local, so the dylib uses `nm` addresses plus the ASLR slide):
+- `sgg::sHashes` (u64 × 262,144), `sgg::sIndices` (u32 × 262,144, -1 = empty) and `sgg::sBuffer` (12 MB) are touched only by `sgg::HashGuid::StringIntern`, `sgg::HashGuid::Lookup` and the `sgg::App` constructor. The constructor inlines the init behind `sgg::sInitialized`: it fills the tables, sets `sgg::HashGuid::gStringBuffer = sBuffer` and interns `""` (offset 0).
+- Everything else reads strings through the **`gStringBuffer` pointer**. On Windows, code addresses `sBuffer` directly, which is why Hell2Modding needs mid-function hooks; the Mac build doesn't.
+- The hash is `sgg::Hash(const char*, unsigned long)`; a `HashGuid` id is the string's byte offset in the buffer. The tables are guarded by `sgg::sRWLock`, which nothing else uses.
+- `sStringsBuffer` (7 MB, text) and `sTempStringsBuffer` (256 KB) are separate; Hell2Modding enlarges them too, but the mod's English text fits (50%).
+
+**The probe** (`stage8/intern_probe.c`, loaded with `DYLD_INSERT_LIBRARIES`; its constructor runs before the engine touches the table):
+- Checks the game binary's UUID (`35CD2E50-…`), finds the slide and logs the table's fill level every 200 ms to `MPS_LOG`.
+- In `replace` mode, it allocates 2,097,152 slots and a 64 MB buffer, overwrites the starts of `StringIntern` and `Lookup` with `ldr x16, #8; br x16; <address>` (`vm_protect` with `VM_PROT_COPY`), points `gStringBuffer` at its buffer, sets `sInitialized` so the constructor skips its init, and interns `""`.
+- The game must be started by running the exe directly (`tools/probe_launch.sh`). `nohup` and other SIP-protected `/usr/bin` tools strip `DYLD_*` variables. A direct launch works with Steam running; it doesn't relaunch through Steam.
+
+**Tests** (logs in `stage8/logs/`, not committed):
+
+| # | Install | Mode | Result |
+|---|---|---|---|
+| 1 | vanilla | observe | Launch 3.5 s. 233,925 slots (89.2%), 8.77 MB (69.7%), text 3.11 MB (42.4%) |
+| 2 | vanilla | replace | Launch 3.2 s, the same 233,925 strings, the menu draws; Profile3 → Crossroads plays normally (235,993) |
+| 3 | stage 7, all English text | observe | Hang on the title screen at exactly **262,144 / 262,144** slots, bytes 80%; `sample`: `ReadTextData` → `StringIntern` |
+| 4 | same | replace | Menu with the mod's logo, 275,152 strings. Profile load passes the map-load hang, then hits item 6 above ("Corrupted Save Data") |
+| 5 | same, rebuilt with item 6's fix | replace | **Profile3 → Crossroads; the mod shows its "installation successful" screen.** 277,247 strings, no script errors, no overflows |
