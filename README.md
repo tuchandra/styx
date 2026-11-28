@@ -110,7 +110,7 @@ In-game, MacShim serves them from `Content/Scripts/MacShim/config_values.lua`, w
 
 1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
 2. **Play the later regions.** Asphodel and beyond load more music banks and maps, and the later bosses have custom code. Reaching them needs beating Megaera, or a test hook that starts a run in a given room (`StartOver` takes `args.StartingRoomName`; see history, stage 3).
-3. **Launch from Steam.** Try a launch option like `DYLD_INSERT_LIBRARIES=<repo>/stage8/build/intern_probe.dylib MPS_LOG=… MPS_INTERN_MODE=replace %command% /LuaMemoryPoolSize=0 …`. Whether Steam keeps `DYLD_*` is unknown. If it doesn't, use a small launcher app.
+3. **A launcher app**, like `../hades2-mac-mods/launcher`: a SwiftUI app of about 640 lines with a build script. Ours would launch the game's executable directly, as `play.sh` does (a Steam launch can't carry `DYLD_*`), show install status, and apply or revert the mod. It could also offer a **start-in-region** option for testing (`StartOver` with `args.StartingRoomName`, set through a MacShim flag). A Steam launch option (`DYLD_INSERT_LIBRARIES=… %command%`) is an untested alternative.
 4. **A settings override file** for the build, in place of the ImGui overlay.
 5. **Other languages:** `STAGE7_TEXT_LANGS="en fr …" ./stage7.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
 6. **Publish** (see below).
@@ -127,7 +127,8 @@ In-game, MacShim serves them from `Content/Scripts/MacShim/config_values.lua`, w
 **Saves**
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
 - **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. Before `revert`, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. Data fixes don't reach a room that's already saved.
-- **Saves sync through Steam Cloud,** modded state included. Profile3 is the test profile.
+- **Saves sync through Steam Cloud,** modded state included.
+- **Test profiles:** Profile4 is the user's main test slot: a copy of Profile2, which is further into the game (2026-11-28; backup `hades2-20261128-145925-pre-profile4`). Profile3 is the early-game slot used for load tests. To copy a slot, copy `ProfileN.sav`, `ProfileN_Temp.sav`, `ProfileN.v.sav`, `ProfileN.sjson` and `ProfileN.ctrls` to the new number with the game closed. The files don't record their slot number.
 
 **The engine**
 - **Failures are often silent.** A missing FMOD event, a voice bank whose name isn't an actor, and an ungrown table all fail without a useful log line. Release builds stub out Lua `DebugPrint`. To log from Lua, call `LoadPackages({ Name = "MacPortSpikeLog_<msg>", IgnoreAssert = true })`; the engine logs the failed file open.
