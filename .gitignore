@@ -8,3 +8,6 @@ stage*/state/
 stage*/build/
 # Stage 8 probe and launch logs
 stage8/logs/
+# Launcher build output (launcher/build.sh)
+launcher/.build/
+launcher/ZJLauncher.app/
