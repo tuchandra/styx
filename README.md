@@ -17,7 +17,7 @@ How we got here: [docs/history.md](docs/history.md).
 - **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
-- **A few voice lines are missing** (FMOD error 74 in the probe log), e.g. the mod's custom Chaos and Melinoë lines and a few Zagreus lines.
+- **A few Zagreus voice lines are missing** (FMOD error 74 in the probe log, `ZagreusField_*`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`, e.g. Melinoë and Odysseus) also log error 74, but they have no recording on PC either: the cue names only key the text.
 
 **Untested:** the launcher's start region and mod settings, other weapons and keepsakes in these regions, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
 
@@ -127,12 +127,14 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 
 1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
 2. **Test the launcher's options in the game.** The Play button works, and MacShim reads the settings file. Still to try: "Next run starts in: Asphodel", and Goddess Mode.
-3. **Missing voice lines** (FMOD error 74): find out whether those events exist in any loaded bank.
+3. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
 4. **Other languages:** `ZJ_TEXT_LANGS="en fr …" ./install.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
 5. **Publish** (see below).
 6. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms.
 
 ## Pitfalls, traps and quirks
+
+- **The mod can't save files in the game.** MacShim drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
 
 **Launching**
 - **A Steam launch hangs with the mod installed.** Without the probe, the engine's string table (262,144 slots) overflows and loops forever on the title screen. Without the pool options, Lua or FMOD runs out of memory later.

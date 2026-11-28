@@ -71,3 +71,6 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - No crashes and no Lua errors.
   - Package overrides applied in Elysium, Styx and the Surface.
   - Only missing voice lines (FMOD error 74).
+- **After the clear:**
+  - The install success screen reopened on every return to the hub. Lua restarts there, and the mod's "shown" flag lives in a cache file MacShim can't write. The build now marks it shown.
+  - Odysseus and Melinoë's new dialogue is silent: the mod wrote those lines, so no recordings exist.

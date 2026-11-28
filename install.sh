@@ -113,6 +113,12 @@ EOF
     printf 'add\t%s\t%s\n' "$bank" "Audio/Desktop/$(basename "$bank")" >> "$BUILD/staging/placements.tsv"
   done
   offline runtime "$BUILD/install-shim"
+  # The mod records "install screen shown" in cache/hiddenConfig.sjson, but MacShim can't write files in the game and
+  # the game restarts Lua on each return to the hub, so the screen would show every time. Mark it shown here; the
+  # failure screens still open (they also trigger on IsValidInstallation=false), and this script reports validity.
+  hidden="$BUILD/staging/root/plugins_data/NikkelM-Zagreus_Journey/cache/hiddenConfig.sjson"
+  sed -i '' 's/HasShownSuccessfulInstallScreen=false/HasShownSuccessfulInstallScreen=true/' "$hidden"
+  grep -q 'HasShownSuccessfulInstallScreen=true' "$hidden" || { echo "Couldn't mark the install screen as shown in $hidden" >&2; exit 1; }
   # The runtime pass only sees the main-menu load. Handlers that run on a profile load (e.g. the mod's OnAnyLoad reads
   # cache/sjsonLoads.sjson) need the mod's cache files too, so serve all of them.
   cp "$BUILD/staging/runtime_reads.txt" "$BUILD/staging/vfs_list.txt"
