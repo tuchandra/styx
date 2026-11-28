@@ -5,7 +5,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 ## Status (2026-11-27)
 
 - **Stages 1–4 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room. A hand-ported Hades 1 enemy (Wretched Thug) spawns, is drawn from Hades 1 Bink videos, walks, attacks and dies.
-- **Game install right now:** stage 6 is applied (MacShim in `Scripts/MacShim/`, one line added at the top and bottom of `Main.lua` and `RoomLogic.lua`), on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage6.sh revert`.
+- **Game install right now:** only `damage_meter` from `hades2-mac-mods` (stage 6 reverted).
 - **Next:** see [Open problems](#open-problems).
 
 ## What we know
@@ -208,3 +208,8 @@ Result: load test (22:52). I launched the game to the main menu and quit it.
 - ModUtil's `once_loaded.game` and `on_all_mods_loaded` callbacks ran.
 - No script errors.
 - This also confirms that `loadfile` accepts absolute paths in-game.
+
+Result: run (22:54). The user loaded their profile and walked out of the Training Grounds. ShimTest's ModUtil wrap sent the run to `F_Combat01` (log: `Hub_PreRun -> F_Combat01`). They cleared it and went on to `F_Combat06`. Everything looked normal, with no script errors.
+- The plugins loaded twice: at game start and again when the profile loaded (22:53:30 and 22:53:49). The engine seems to run the scripts again, in a fresh Lua state, when a profile loads. Plugins have to be fine with that, as they would be under Hell2Modding, where the same hooks fire.
+
+Reverted (22:58), with the profile checkpoint in vanilla `F_Combat06`. Stage 6 changes no room data, so that's safe.
