@@ -218,7 +218,7 @@ Results:
    | + the other HelpText file and/or `Z_CodexText` | hang |
 
    The files left out:
-   - the per-character dialogue files: `Z_ModsNikkelMHadesBiomes<Character>.en.sjson`, ~15,000 ids, mostly Zagreus' 6,500;
+   - the per-character dialogue files: 21 `Z_ModsNikkelMHadesBiomes<Character>.en.sjson` files, 11,581 ids, 6,480 of them Zagreus';
    - the codex (319 ids);
    - the help text (boon/item names, 1,279 ids).
 5. **Play-test 1 (user, 11-28 00:09):** main menu OK. Loading the profile hung on a black screen after `World::Begin -> Hub_PreRun`, with loader threads in `StringIntern` from `MapData::LoadMapData` and `Read2DTextureWithName`. Any map load overflows the table, so trimming text isn't enough; the limit has to be raised (stage 8).
