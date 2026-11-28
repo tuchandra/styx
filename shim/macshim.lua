@@ -289,10 +289,20 @@ end } )
 
 S.audioBanks = {}
 rom.audio = {}
+-- Hell2Modding calls sgg::AudioManager::LoadBank with a path override. The engine loads Audio/Desktop/<Name>.bank
+-- whenever it loads a package <Name> (even one with no .pkg), so the stage 7 build places every bank the mod loads
+-- there and this loads it by name. The base (unwrapped) LoadPackages skips the mod's LoadPackages wrapper.
 function rom.audio.load_bank( path )
 	table.insert( S.audioBanks, normalize( path ) )
-	S.log( "unsupported rom.audio.load_bank", rom.path.filename( path ) )
-	return false
+	local name = string.gsub( rom.path.filename( path ), "%.bank$", "" )
+	local load = S.baseLoadPackages or LoadPackages
+	if load == nil then
+		S.log( "rom.audio.load_bank before LoadPackages exists", name )
+		return false
+	end
+	S.log( "rom.audio.load_bank", name )
+	load( { Name = name, IgnoreAssert = true } )
+	return true
 end
 rom.tethers = {}
 function rom.tethers.add()
