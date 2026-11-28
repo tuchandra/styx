@@ -1,0 +1,6 @@
+{
+  "name": "ShimTest",
+  "version_number": "0.1.0",
+  "description": "MacPortSpike stage 6: checks that MacShim runs ENVY, ReLoad, Chalk and ModUtil the way Zagreus' Journey uses them.",
+  "dependencies": ["LuaENVY-ENVY-1.2.1", "SGG_Modding-ReLoad-1.0.3", "SGG_Modding-Chalk-2.1.2", "SGG_Modding-ModUtil-4.0.1"]
+}

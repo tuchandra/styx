@@ -1,0 +1,370 @@
+-- MacShim: a Lua stand-in for the parts of Hell2Modding that Zagreus' Journey and its dependencies use, for the
+-- native Mac Hades II (vanilla Lua 5.2, no io/os/require, no native hooks).
+--
+-- Loaded by the line stage 6 prepends to Scripts/Main.lua, with MacShimRoot set to this folder's absolute path.
+-- Mirrors ReturnOfModdingBase/Hell2Modding (see README "Stage 5"):
+--   * each plugin gets its own _ENV whose __index is plugin_G (a copy of _G's lowercase keys plus rom, io, os)
+--   * rom.mods[guid] is that _ENV; plugins/<folder>/main.lua runs with it, in dependency order
+--   * rom.on_import.pre/post fire around each game script load: Main.lua and RoomLogic.lua (loaded by the engine,
+--     so stage 6 edits them) and everything loaded through Import (wrapped below)
+-- Text files that plugins read with io are generated offline as Lua files (vfs/, indexed by vfs_index.lua).
+
+MacShim = MacShim or {}
+local S = MacShim
+S.root = MacShimRoot
+S.content = S.root:match( "^(.*)/Scripts/[^/]+$" )
+
+-- Logging. Release builds stub out DebugPrint, so in-game we ask the engine to load a package that doesn't exist; it
+-- logs the file name. Messages are buffered until RoomLogic.lua has loaded (LoadPackages is safe by then).
+S.logBuffer = {}
+S.canEmit = false
+local function emit( msg )
+	if MacShimEmit ~= nil then
+		return MacShimEmit( msg )
+	end
+	local safe = string.gsub( msg, "[^%w%-]", "_" )
+	for i = 1, #safe, 150 do
+		LoadPackages({ Name = "MacPortSpikeLog_shim_" .. string.sub( safe, i, i + 149 ), IgnoreAssert = true })
+	end
+end
+function S.log( ... )
+	local parts = {}
+	for i = 1, select( "#", ... ) do
+		parts[i] = tostring( select( i, ... ) )
+	end
+	local msg = table.concat( parts, " " )
+	if S.canEmit then
+		emit( msg )
+	else
+		table.insert( S.logBuffer, msg )
+	end
+end
+function S.flushLog()
+	S.canEmit = true
+	for _, msg in ipairs( S.logBuffer ) do
+		emit( msg )
+	end
+	S.logBuffer = {}
+end
+
+local function normalize( path )
+	path = string.gsub( path, "\\", "/" )
+	path = string.gsub( path, "/+", "/" )
+	path = string.gsub( path, "/%./", "/" )
+	return path
+end
+
+-- Virtual files: absolute path -> Lua file under vfs/ that returns the file's text.
+S.vfs = {}
+do
+	local index = loadfile( S.root .. "/vfs_index.lua" )
+	if index ~= nil then
+		for path, file in pairs( index() ) do
+			S.vfs[normalize( path )] = S.root .. "/vfs/" .. file
+		end
+	end
+end
+local function readVirtual( path )
+	local file = S.vfs[normalize( path )]
+	if file == nil then
+		return nil
+	end
+	return loadfile( file )()
+end
+
+-- io: read-only virtual files; writes are dropped.
+local fileMethods = {}
+fileMethods.__index = fileMethods
+function fileMethods:read( format )
+	format = format or "*l"
+	format = string.gsub( format, "^%*", "" )
+	if self.pos > #self.text then
+		return nil
+	end
+	if string.sub( format, 1, 1 ) == "a" then
+		local rest = string.sub( self.text, self.pos )
+		self.pos = #self.text + 1
+		return rest
+	end
+	local lineEnd = string.find( self.text, "\n", self.pos, true ) or ( #self.text + 1 )
+	local line = string.sub( self.text, self.pos, lineEnd - 1 )
+	self.pos = lineEnd + 1
+	if string.sub( format, 1, 1 ) == "l" then
+		line = string.gsub( line, "\r$", "" )
+	end
+	return line
+end
+function fileMethods:lines()
+	return function() return self:read( "*l" ) end
+end
+function fileMethods:write() return self end
+function fileMethods:close() return true end
+function fileMethods:flush() return self end
+function fileMethods:seek() return self.pos - 1 end
+
+S.io = {}
+function S.io.open( path, mode )
+	mode = mode or "r"
+	if string.sub( mode, 1, 1 ) ~= "r" then
+		S.log( "io.open write dropped", path )
+		return setmetatable( { text = "", pos = 1 }, fileMethods )
+	end
+	local text = readVirtual( path )
+	if text == nil then
+		return nil, path .. ": No such file or directory (MacShim vfs)"
+	end
+	return setmetatable( { text = text, pos = 1 }, fileMethods )
+end
+function S.io.lines( path )
+	local file = assert( S.io.open( path ) )
+	return file:lines()
+end
+function S.io.write() end
+
+S.os = {
+	clock = function() return 0 end,
+	time = function() return 0 end,
+	date = function() return "" end,
+	remove = function() return true end,
+	rename = function() return true end,
+	getenv = function() return nil end,
+}
+
+-- require: standard libraries (as package.loaded has them) and modules registered in S.preload.
+S.preload = {}
+local stdlibs = { string = string, table = table, math = math, debug = debug, coroutine = coroutine, bit32 = bit32,
+	utf8 = utf8, io = S.io, os = S.os, _G = _G }
+local function shimRequire( name )
+	if stdlibs[name] ~= nil then
+		return stdlibs[name]
+	end
+	local loader = S.preload[name]
+	if loader == nil then
+		error( "module '" .. tostring( name ) .. "' not found (MacShim has no require)", 2 )
+	end
+	return loader( name )
+end
+-- SJSON's decoder needs LPeg (a C library Hell2Modding bundles); LuLPeg is a pure Lua port (README "Stage 6").
+S.preload.lpeg = function()
+	-- LuLPeg captures require when it loads (for string/table/math), so give it plugin_G.
+	local chunk = assert( loadfile( S.root .. "/lulpeg.lua", "t", S.pluginG ) )
+	local lpeg = chunk()
+	stdlibs.lpeg = lpeg
+	return lpeg
+end
+
+-- rom
+local rom = {}
+S.rom = rom
+rom.game = _G
+
+rom.log = {}
+function rom.log.info( ... ) S.log( "info", ... ) end
+function rom.log.warning( ... ) S.log( "warning", ... ) end
+function rom.log.debug( ... ) end
+function rom.log.error( arg, level )
+	S.log( "error", arg )
+	error( arg, ( level or 1 ) + 1 )
+end
+function rom.log.refresh_filters() end
+
+rom.path = {}
+function rom.path.combine( ... )
+	return normalize( table.concat( { ... }, "/" ) )
+end
+function rom.path.get_parent( path )
+	return ( string.match( normalize( path ), "^(.*)/[^/]*$" ) ) or ""
+end
+function rom.path.filename( path )
+	return ( string.match( normalize( path ), "([^/]*)$" ) )
+end
+function rom.path.stem( path )
+	local name = rom.path.filename( path )
+	return ( string.match( name, "^(.*)%.[^.]*$" ) ) or name
+end
+function rom.path.create_directory() return true end
+function rom.path.exists( path )
+	return S.vfs[normalize( path )] ~= nil or loadfile( path ) ~= nil
+end
+function rom.path.get_files() return {} end
+function rom.path.get_directories() return {} end
+function rom.path.add_file_watcher() end
+
+rom.paths = {}
+function rom.paths.Content() return S.content end
+function rom.paths.config() return S.root .. "/config" end
+function rom.paths.plugins() return S.root .. "/plugins" end
+function rom.paths.plugins_data() return S.root .. "/plugins_data" end
+
+S.preImport = {}
+S.postImport = {}
+rom.on_import = {}
+function rom.on_import.pre( callback ) table.insert( S.preImport, callback ) end
+function rom.on_import.post( callback ) table.insert( S.postImport, callback ) end
+
+rom.gui = {}
+function rom.gui.add_always_draw_imgui() end
+function rom.gui.add_imgui() end
+function rom.gui.add_to_menu_bar() end
+function rom.gui.is_open() return false end
+function rom.gui.toggle() end
+
+-- sjson hooks need the engine's file reader; record them (an offline step applies them) and log anything else.
+S.sjsonHooks = {}
+rom.data = {}
+function rom.data.on_sjson_read_as_string( callback, path )
+	path = normalize( path )
+	S.sjsonHooks[path] = S.sjsonHooks[path] or {}
+	table.insert( S.sjsonHooks[path], callback )
+end
+setmetatable( rom.data, { __index = function( _, key )
+	return function()
+		S.log( "unsupported rom.data." .. tostring( key ) )
+	end
+end } )
+
+-- Chalk needs rom.config.config_file and rom.toml. Config lives in memory: plugins get config.lua's defaults.
+local configEntry = {}
+configEntry.__index = configEntry
+function configEntry:get() return self.value end
+function configEntry:set( value ) self.value = value end
+
+local configFile = {}
+configFile.__index = configFile
+function configFile:new( path )
+	return setmetatable( { config_file_path = path, entries = {} }, configFile )
+end
+function configFile:bind( section, key, default )
+	for definition, entry in pairs( self.entries ) do
+		if definition.section == section and definition.key == key then
+			return entry
+		end
+	end
+	local entry = setmetatable( { value = default }, configEntry )
+	self.entries[{ section = section, key = key }] = entry
+	return entry
+end
+function configFile:remove( section, key )
+	for definition in pairs( self.entries ) do
+		if definition.section == section and definition.key == key then
+			self.entries[definition] = nil
+		end
+	end
+end
+function configFile:save() end
+function configFile:reload() end
+rom.config = { config_file = configFile }
+rom.toml = {}
+function rom.toml.decodeFromFile( path ) error( "MacShim has no toml: " .. tostring( path ) ) end
+
+S.allLoaded = {}
+rom.mods = {}
+rom.mods.loading_order = {}
+function rom.mods.on_all_mods_loaded( callback ) table.insert( S.allLoaded, callback ) end
+
+-- plugin_G, built the way Hell2Modding does (hades_lua.hpp): _G's keys that don't start with an uppercase letter,
+-- plus rom. MacShim adds the io/os/require that Hell2Modding plugins get from a full Lua.
+local pluginG = {}
+for k, v in pairs( _G ) do
+	if type( k ) ~= "string" or not string.match( k, "^%u" ) then
+		pluginG[k] = v
+	end
+end
+pluginG.rom = rom
+pluginG.io = S.io
+pluginG.os = S.os
+pluginG.require = shimRequire
+pluginG._G = pluginG
+S.pluginG = pluginG
+
+S.failures = 0
+local function report( what, ok, err )
+	if not ok then
+		S.failures = S.failures + 1
+		S.log( "FAILED", what, err )
+	end
+	return ok
+end
+
+function S.loadPlugin( info )
+	local folder = S.root .. "/plugins/" .. info.folder
+	local env = setmetatable( {}, { __index = pluginG } )
+	local depsNoVersion = {}
+	for i, dep in ipairs( info.dependencies ) do
+		depsNoVersion[i] = string.match( dep, "^(.-)%-%d+%.%d+%.%d+$" ) or dep
+	end
+	env._PLUGIN = {
+		guid = info.guid,
+		version = info.version,
+		dependencies = info.dependencies,
+		dependencies_no_version_number = depsNoVersion,
+		plugins_mod_folder_path = folder,
+		config_mod_folder_path = S.root .. "/config/" .. info.guid,
+		plugins_data_mod_folder_path = S.root .. "/plugins_data/" .. info.guid,
+	}
+	rom.mods[info.guid] = env
+	table.insert( rom.mods.loading_order, info.guid )
+	local chunk, err = loadfile( folder .. "/main.lua", "t", env )
+	if not report( info.guid .. " loadfile", chunk ~= nil, err ) then
+		return false
+	end
+	local ok, runErr = xpcall( chunk, debug.traceback )
+	if report( info.guid .. " main.lua", ok, runErr ) then
+		S.log( "loaded", info.guid )
+	end
+	return ok
+end
+
+local function fire( callbacks, name, kind )
+	for _, callback in ipairs( callbacks ) do
+		local ok, err = xpcall( callback, debug.traceback, name )
+		report( kind .. " " .. name, ok, err )
+		if ok and err ~= nil and kind == "pre" then
+			-- Hell2Modding can set the script's _ENV from a pre-import result; nothing here needs it yet.
+			S.log( "pre-import env ignored", name )
+		end
+	end
+end
+function S.PreImport( name )
+	fire( S.preImport, name, "pre" )
+end
+function S.PostImport( name )
+	fire( S.postImport, name, "post" )
+	if name == "RoomLogic.lua" and not S.canEmit then
+		S.flushLog()
+	end
+end
+
+-- Scripts loaded through Import fire the same hooks Hell2Modding's ScriptManager::Load hook does.
+function S.wrapImport()
+	if S.baseImport ~= nil or Import == nil then
+		return
+	end
+	S.baseImport = Import
+	Import = function( name, ... )
+		S.PreImport( name )
+		local results = table.pack( S.baseImport( name, ... ) )
+		S.PostImport( name )
+		return table.unpack( results, 1, results.n )
+	end
+end
+
+function S.Start()
+	if S.started then
+		return
+	end
+	S.started = true
+	S.log( "start", _VERSION, "root", S.root )
+	local list, err = loadfile( S.root .. "/plugins.lua" )
+	if not report( "plugins.lua", list ~= nil, err ) then
+		return
+	end
+	for _, info in ipairs( list() ) do
+		S.loadPlugin( info )
+	end
+	for _, callback in ipairs( S.allLoaded ) do
+		report( "on_all_mods_loaded", xpcall( callback, debug.traceback ) )
+	end
+	S.wrapImport()
+	S.PreImport( "Main.lua" )
+end
