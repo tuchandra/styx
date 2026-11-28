@@ -4,7 +4,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 
 ## Status (2026-11-27)
 
-- **Stages 1–3 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room.
+- **Stages 1–4 succeeded.** With vanilla Lua and file drops only, a Hades 1 room loads, renders and works as a run room: an encounter, enemies, room clear, a reward, an exit door, and a transition into a vanilla Erebus room. A hand-ported Hades 1 enemy (Wretched Thug) spawns, is drawn from Hades 1 Bink videos, walks, attacks and dies.
 - **Game install right now:** stage 4 is applied, on top of `damage_meter` from `hades2-mac-mods`. Undo with `./stage4.sh revert` (see run checkpoints under Safety and undo).
 - **Next:** see [Open problems](#open-problems).
 
@@ -14,14 +14,15 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 
 | Mod uses (Hell2Modding) | Mac replacement | Status |
 |---|---|---|
-| `rom.data.register_sjson_file` (new sjson files) | Copy the file into `Content/Game/<folder>/`. The engine scans folders at startup. | Works for `Game/Obstacles/` (stages 1, 3) |
+| `rom.data.register_sjson_file` (new sjson files) | Copy the file into `Content/Game/<folder>/`. The engine scans folders at startup. | Works for `Game/Obstacles`, `Units`, `Weapons`, `Projectiles`, `Animations` (stages 1, 3, 4) |
 | `rom.data.load_package_overrides_set` (biome packages) | One `MapGroups.sjson` group per map pattern, plus `LoadPackages` on the hub room or encounter for the rest | Works (stages 2, 3) |
 | Lua `LoadPackages` from a script | Works, but packages unload on the next `LoadMap` | Works within one map |
 | `sjson.hook` (49 uses, edits game data on load) | Apply the edits offline and write the files to disk | Not tried |
 | `rom.audio.load_bank`, `rom.tethers.add`, `rom.data.get_hash_guid_from_string` | None yet | Not tried |
 | ModUtil/ENVY (function wrapping, module loading) | Plain Lua appended to a vanilla script (stage 3 wraps `StartOver` by hand) | Small case works |
 | ImGui config | A config file | Not tried |
-| In-game first-time setup (copies Hades 1 files) | Offline Python. All source files exist on Mac (`check_h1.py`) | Not tried |
+| In-game first-time setup (copies Hades 1 files) | Offline Python. All source files exist on Mac (`check_h1.py`) | Bink copy works (stage 4) |
+| `rom.data.register_plugin_file` (Bink `.bik`/`.bik_atlas`) | Copy Hades 1 `Movies/X` → `Movies/1080p/X` and `Movies/720p/X` → `Movies/720p/X` | Works (stage 4) |
 
 ### Engine and data facts
 
@@ -29,6 +30,8 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 - **MapGroups:** a map gets only its **first** matching group in `MapGroups.sjson`. Every other package has to come from Lua `LoadPackages`.
 - **Room-level packages:** hub rooms (`HubRoomData`) have a `LoadPackages` field, loaded right after the map by `DeathAreaRoomTransition`. Run rooms don't have one. Use the encounter's `LoadPackages` instead: `StartRoom` → `LoadSpawnPackages(encounter)` loads it right after the map.
 - **Enemy art lives in biome packages.** For example, Erebus enemies are in `BiomeF.pkg`, which loads through the `F_*` MapGroup. A room outside that group must list the biome package explicitly, or enemies draw as black silhouettes but still fight.
+- **Hades 1 enemies** need: the unit, weapon and projectile sjson entries (Hades 1 kept some values there that Hades II reads from Lua, e.g. `Life.DeathGraphic` → `EnemyData.DeathAnimation`, weapon `SelfVelocity` → `AIData.FireSelfVelocity`); the `CharacterAnim_Enemies_*` animation file; its Bink videos in `Movies/` (listed in `room.Binks` so `StartRoomPreLoadBinks` loads them); and converted `EnemyData`/`WeaponData` Lua with AI keys renamed (`AIAttackDistance` → `AttackDistance`, ...). Hades II's `AggroAI` drives the Thug.
+- **Hand-written encounters** (no `InheritFrom`, explicit `SpawnWaves`) must set `SpawnIntervalMin`/`SpawnIntervalMax`. Generated encounters inherit them.
 - **Maps:** the mod's prebuilt `.thing_bin` plus the Hades 1 `.map_text` load as-is. The `.map_text` structure matches Hades II's (Hades II adds only `ShadowPlaneDepth`).
 - **Obstacles:** all of `A_Combat01`'s obstacles are already defined by Hades II, including the exit door `TartarusDoor03b`. Other rooms may need Hades 1-only obstacles added as new sjson files. Check with `tools/analyze_map.py <map>`.
 - **Name clashes:** Hades II has its own Tartarus (`I_*` maps, `BiomeI.pkg`). Hades 1 Tartarus is `A_*`. 164 of the 201 `Tilesets\Tartarus\*` texture names in the mod package also exist in Hades II, so the mod renames its packages (`...ModsNikkelMHadesBiomes`) and uses free map prefixes (Asphodel → `X_`, because Hades II uses `B_`).
@@ -45,7 +48,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 
 ## Open problems
 
-1. **Hades 1 enemies.** Stage 3 used Hades II's Erebus encounter. The real mod needs its converted Hades 1 enemy data (`HadesEnemyData.lua`), encounters and their art packages.
+1. **Hades 1 enemies at scale.** One Thug works by hand (stage 4). The other ~100 need the mod's own conversion code (`EnemyData.lua`, `WeaponData.lua`, `Enemies.sjson.lua`, ...), which points to item 5. Stage 4's two glitches are probably parts of that code I skipped (see stage 4 result).
 2. **Real mod room data.** Load the mod's `HadesRoomDataTartarus.lua`/`RoomSets.lua` (with `BaseTartarus`) instead of a hand-written room, and chain `A_*` rooms through the mod's room sets.
 3. **Mod-defined animations.** For example, the bat cluster's `ModsNikkelMHadesBiomesBatCluster` and the Hades 1 door look `HadesDoorLocked` come from `sjson.hook` edits to `Game/Animations` and `Game/Obstacles`. Needs the offline sjson step.
 4. **Audio banks** (`rom.audio.load_bank`).
@@ -56,7 +59,7 @@ Goal: find out whether Zagreus' Journey (`../Hades-II-HadesBiomes`) can run on n
 
 - Back up saves before each apply. Each `./stageN.sh apply` does this into `../save-backups/hades2-<ts>-pre-stageN/`. Oldest backup (before any spike work): `../save-backups/hades2-20261127-213540` (saves folder plus Steam userdata 1145350). To restore: quit the game, then copy `Hades II/` back into `~/Library/Application Support/Supergiant Games/`.
 - `./stageN.sh revert` removes the stage's added files and restores the files it modified (`Scripts/RoomLogic.lua`, `Game/MapGroups.sjson`) from `stageN/state/orig/`. Stages refuse to apply while another stage is applied or the game is running.
-- **Run checkpoints:** every room entered in a run saves a checkpoint (`ProfileN_Temp.sav`), and launching the game resumes it. Before reverting a stage, make sure the checkpoint isn't in a modded room. Either go through the door into a vanilla room, or use pause → **Undo Night**, which rolls back to the save from when you last left the Crossroads (`ProfileN.sav`).
+- **Run checkpoints:** every room entered in a run saves a checkpoint (`ProfileN_Temp.sav`), and launching the game resumes it. The checkpoint holds its own copy of the room and encounter tables, so fixing the Lua data doesn't fix an already-saved room (stage 4 run 2 resumed into the old, broken encounter). Use Undo Night and start a fresh run after changing data. Before reverting a stage, make sure the checkpoint isn't in a modded room. Either go through the door into a vanilla room, or use pause → **Undo Night**, which rolls back to the save from when you last left the Crossroads (`ProfileN.sav`).
 - Testing happens on Profile3.
 - `hades2-mac-mods/vanilla-backup` matches the current game build (buildid 25481925).
 
@@ -117,3 +120,12 @@ Result: run 1 (22:27). Lua error in the spawn loop: `RandomLogic.lua:110: attemp
 
 Run 2: adds `SpawnIntervalMin = 0.2`, `SpawnIntervalMax = 0.4` to `MacPortSpikeThugEncounter`.
 - Applied 2026-11-27 22:29. Save backup: `../save-backups/hades2-20261127-222909-pre-stage4`.
+
+Result: run 2 (22:29–22:30).
+- Launching resumed the checkpoint from run 1 and crashed the same way: the saved room kept its own copy of the old encounter. The user went back to the Training Grounds and started a fresh run.
+- Fresh run: `encounter=MacPortSpikeThugEncounter`, then after 4s `enemies=4 thugs=3`. No script errors, and no missing-unit, weapon or animation errors.
+- **The Thugs appeared, fully drawn, walked, attacked and could be killed. Room clear and boon worked.**
+- So new files in `Game/Units`, `Game/Weapons`, `Game/Projectiles` and `Game/Animations` are picked up, and Hades 1 Bink videos copied into `Movies/1080p`/`720p` work as enemy art.
+- Two glitches, likely from parts of the mod's conversion I skipped:
+  - The last Thug's body stayed on screen until the boon was being picked up. The mod sets `ManualDeathAnimation = true` and `DestroyDelay = 0.15` on every Hades 1 enemy and plays the death animation on a separate obstacle (its `BaseVulnerableEnemy` replacement in `EnemyData.lua`). I left Hades II's default, which plays it on the unit itself with `DestroyDelay = 2.0`.
+  - No spawn-in animation. Unverified guess: Hades II only plays `ActivateAnimation` when `UseActivatePresentation` is set (as on `Brawler`), and I didn't set it.
