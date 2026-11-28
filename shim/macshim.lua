@@ -89,7 +89,8 @@ fileMethods.__index = fileMethods
 function fileMethods:read( format )
 	format = format or "*l"
 	format = string.gsub( format, "^%*", "" )
-	if self.pos > #self.text then
+	-- Like real Lua, "*a" returns "" at end of file; the other formats return nil.
+	if self.pos > #self.text and string.sub( format, 1, 1 ) ~= "a" then
 		return nil
 	end
 	if string.sub( format, 1, 1 ) == "a" then
