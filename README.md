@@ -165,3 +165,20 @@ What this means:
 - No `io`: nothing in-game can read files except Lua code via `loadfile`/`Import`. SJSON's `decode_file`, Chalk's config file and the mod's `mod.DecodeSjsonFile` (reads Hades 1 sjson) need replacing. Generate the data offline as `.lua` files that return tables, and load those.
 - No `os`: the shim needs an `os` stand-in (`os.clock` is used for load timing in `main.lua`).
 - The shim is a small Hell2Modding-style plugin loader: per-plugin `_ENV` (`setmetatable({}, { __index = _G })` plus `_PLUGIN`, `rom`, `public`), `rom.mods[guid]` = that env, `main.lua` loaded with `loadfile(path, "t", env)`.
+
+Probe reverted (22:45). The game install is back to `damage_meter` only.
+
+Dependency map (full chain, from each `manifest.json`; all in `../thunderstore-deps/` except Hell2Modding):
+- `Hell2Modding` (native, Windows only) is built on **ReturnOfModdingBase** (`../ReturnOfModdingBase`, pinned commit `6933605`; plugin loader, `rom.mods`, `rom.on_import`) and **lovely** (text patches to game Lua at load; the mod has `src/lovely/EncounterLogic.toml` and `CombatLogic.toml`, which can be applied offline to the script files instead).
+- `LuaENVY-ENVY` 1.2.1 and the older `SGG_Modding-ENVY` 1.0.0, which most dependencies still use. Pure Lua: per-plugin environments, `import` via `loadfile`.
+- `SGG_Modding-SJSON` 1.0.2: sjson `decode`/`encode` in pure Lua (`hsjson.lua`), `hook` via `rom.data.on_sjson_read_as_string` (native, so offline on Mac), `decode_file` via `io` (missing in-game).
+- `SGG_Modding-Chalk` 2.1.1: config files via `rom.config` (native) and `rom.toml`. Replace with a stand-in that returns `config.lua`'s defaults.
+- `SGG_Modding-ReLoad` 1.0.3: reload-safe loading plus pre/post import queues on `rom.on_import`.
+- `SGG_Modding-DemonDaemon` 1.0.1: reads each plugin's `modfile.txt` with `io`, then queues `Top Import X` / `Import X` to run before/after a target game script (`To "Scripts/Main.lua"`) through ReLoad's import queues. On Mac, read the modfiles offline and inject the calls into the target game scripts.
+- `SGG_Modding-ModUtil` 4.0.1: `main.lua` is a plugin. Its core (`register.lua`, `config.lua`, `ModUtil.lua`, `ModUtil.Extra.lua` before `Main.lua`; `ModUtil.Main.lua`, `ModUtil.Hades.lua`, `ready.lua` after it) loads through DemonDaemon's `modfile.txt`. `once_loaded.game` fires on the post-import of `RoomLogic.lua`.
+- The mod also lists `zannc-SharedKeepsakePort`, `NikkelM-Cosmetics_API` and `NikkelM-Hades_OST_for_the_Music_Maker`. Not looked at yet.
+
+Shim design that follows:
+- `rom.on_import` pre/post: inject `MacShim.PreImport("X.lua")` / `MacShim.PostImport("X.lua")` at the top/bottom of the game scripts that matter (`Main.lua`, `RoomLogic.lua`, the mod's lovely targets), using the same offline text patching as `hades2-mac-mods`.
+- Plugin loader: load ENVY, SJSON, Chalk stand-in, ReLoad, ModUtil and the mod in dependency order, each with its own `_ENV`, through `loadfile` from a folder under `Content/Scripts/`. The absolute path is baked in at install time.
+- Offline step (desktop Lua 5.2): expand `modfile.txt`, run `*.sjson.lua` hooks, apply lovely patches, generate `.lua` data files for what the mod reads with `io` at runtime.
