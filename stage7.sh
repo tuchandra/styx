@@ -102,6 +102,15 @@ return {
 EOF
   build_shim "$BUILD/install-shim" --config-values "$BUILD/install_config.lua"
   offline install "$BUILD/install-shim"
+  # Audio (README stage 8 "Audio"): the engine only loads voice banks named in Audio.sjson's Actors, so list the
+  # mod's. And place the Hades OST mod's bank, which it loads from its plugins_data with rom.audio.load_bank;
+  # MacShim serves load_bank by loading the same-named bank from Content/Audio/Desktop.
+  (cd "$HERE" && uv run -q tools/add_voice_actors.py "$CONTENT/Game/Audio.sjson" "$BUILD/staging/placements.tsv" \
+    "$BUILD/staging/Content/Game/Audio.sjson")
+  printf 'replace\t%s\t%s\n' "$BUILD/staging/Content/Game/Audio.sjson" "Game/Audio.sjson" >> "$BUILD/staging/placements.tsv"
+  for bank in "$DEPS"/NikkelM-Hades_OST_for_the_Music_Maker-*/plugins_data/Audio/*.bank; do
+    printf 'add\t%s\t%s\n' "$bank" "Audio/Desktop/$(basename "$bank")" >> "$BUILD/staging/placements.tsv"
+  done
   offline runtime "$BUILD/install-shim"
   # The runtime pass only sees the main-menu load. Handlers that run on a profile load (e.g. the mod's OnAnyLoad reads
   # cache/sjsonLoads.sjson) need the mod's cache files too, so serve all of them.
