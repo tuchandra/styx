@@ -64,7 +64,7 @@ final class LauncherModel: ObservableObject {
         }
     }
 
-    /// Build if there's no build yet (about 3.5 minutes), then apply.
+    /// Build if there's no build yet (under a minute), then apply.
     func install() {
         let needsBuild = !status.built
         perform("Installing…") { model in
@@ -77,7 +77,7 @@ final class LauncherModel: ObservableObject {
     /// in between, so the run checkpoint doesn't matter here (unlike a plain Remove).
     func reinstall() {
         let installed = status.installed
-        perform("Rebuilding (about 3.5 minutes)…") { model in
+        perform("Rebuilding (under a minute)…") { model in
             if installed { try await model.script("install.sh", ["revert"]) }
             try await model.script("install.sh", ["build"])
             try await model.script("install.sh", ["apply"])

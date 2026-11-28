@@ -74,3 +74,7 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **After the clear:**
   - The install success screen reopened on every return to the hub. Lua restarts there, and the mod's "shown" flag lives in a cache file MacShim can't write. The build now marks it shown.
   - Odysseus and Melinoë's new dialogue is silent: the mod wrote those lines, so no recordings exist.
+- **Faster builds.** Profiling put about 96% of the 183 s install pass in LuLPeg. Two changes:
+  - The offline install and runtime passes now use C LPeg 1.0.2 (14 s). Their output has the same content as with LuLPeg. Only list order differs, and it also differed between two LuLPeg builds.
+  - The install pass's output is cached by an input fingerprint, so a rebuild with unchanged inputs takes about 10 s.
+  - Full build: 3.5 min → 41 s.

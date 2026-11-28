@@ -48,14 +48,15 @@ How we got here: [docs/history.md](docs/history.md).
 - Neighbouring folders in `~/code/hades/`:
   - `Hades-II-HadesBiomes/`: the mod's source, including `data/`;
   - `thunderstore-deps/`: the 13 dependencies;
-  - `LuLPeg/` at `f07f5be`.
+  - `LuLPeg/` at `f07f5be`;
+  - `lpeg-1.0.2/` (optional, makes the build ~5× faster): LPeg 1.0.2 from inf.puc-rio.br (sha256 `48d66576…a15ffe`), built in that folder with `cc -O2 -bundle -undefined dynamic_lookup -I"$HOME/.local/lua52/include" lpcap.c lpcode.c lpprint.c lptree.c lpvm.c -o lpeg.so`.
 - Lua 5.2.4 at `~/.local/lua52/bin/lua`, built from lua.org to match the game.
 - `uv`, and Xcode's `clang`.
 
 **Steps.** Quit the game first.
 
 ```
-./install.sh build     # offline, ~3.5 min; changes nothing in the game
+./install.sh build     # offline, ~40 s (~3.5 min without native LPeg); changes nothing in the game
 ./install.sh apply     # backs up saves, then installs into the game's Content folder
 ./play.sh             # builds the probe dylib on first use
 ```
@@ -63,6 +64,10 @@ How we got here: [docs/history.md](docs/history.md).
 **To uninstall:** `./install.sh revert`. Mind the run-checkpoint rule under Pitfalls first.
 
 **To rebuild** (after changing MacShim, the mod or its dependencies): `./install.sh revert`, then `build`, then `apply`. The build reads the game's own files, so it refuses to run while the mod is applied.
+
+**Build speed:**
+- **Native LPeg.** About 96% of the install pass was LuLPeg, the pure-Lua parser. With `../lpeg-1.0.2/lpeg.so` present, the install and runtime passes use the C library instead (183 s → 14 s). The game and the check pass still use LuLPeg. `ZJ_LPEG_SO=` (empty) forces LuLPeg.
+- **Install-pass cache.** If the pass's inputs are unchanged, its output is reused from `install/cache/install-pass/`, and a build takes about 10 seconds. The inputs are the install shim, the plugins' data folders, `offline.lua`, the Lua binary, LPeg, and the Hades II / Hades 1 files it reads. `ZJ_NO_CACHE=1` reruns it.
 
 ## How it works
 
@@ -172,6 +177,7 @@ The build's values (all defaults) are in `Content/Scripts/MacShim/config_values.
 - **Copied Hell2Modding quirk:** `rom.path.combine` skips non-string arguments. GodsAPI and the OST mod pass `rom.paths.Content` without calling it, so a couple of their hooks never fire, on Windows too.
 
 **Editing game files**
+- **The build's output lists are in no fixed order.** The mod builds some sjson lists (animations, obstacles, help text) by iterating Lua tables, so two builds differ in order but not content. Compare builds as data, ignoring list order (the native-LPeg check did this), not with `diff`.
 - **Never change game files while Hades II is running.** Every script refuses to.
 - **Vanilla `Content/Game/*.sjson` files are CRLF with no BOM.** Python's text mode silently turns CRLF into `\n`. Check raw bytes, and diff against the original.
 - **The install isn't pure vanilla:** `../hades2-mac-mods` applied `damage_meter` before this work. `revert` restores that state, and the build reads it as the baseline.

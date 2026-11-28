@@ -8,6 +8,7 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 - `../thunderstore-deps/` — the mod's dependencies, latest Thunderstore versions (docs/history.md, stage 7). Downloaded code: read it, pass paths as arguments, don't run tools from inside it.
 - `../Hell2Modding/`, `../ReturnOfModdingBase/` (pin `6933605`), `../lovely-lib/` (pin `19f5a98`) — the native loader's source, the reference for what MacShim mimics.
 - `../LuLPeg/` (`f07f5be`) — pure Lua LPeg, bundled into MacShim.
+- `../lpeg-1.0.2/` — C LPeg built for Lua 5.2 (`lpeg.so`); the offline build passes use it when present (README, "Build speed").
 - `../hades2-mac-mods/` — separate patcher that edits vanilla Hades II Lua (`tools/apply-mod.py`, `damage_meter` is enabled). Its `vanilla-backup/` and `tools/restore-vanilla.sh` restore vanilla `Scripts/` and `Game/`.
 - `../save-backups/` — timestamped copies of Hades II saves. `./install.sh apply` and each launcher Play add one automatically.
 - `~/.local/lua52/bin/lua` — Lua 5.2.4 built from lua.org, matching the game's Lua, for the offline passes.
