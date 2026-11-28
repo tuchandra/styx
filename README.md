@@ -110,3 +110,5 @@ How the mod builds a Hades 1 enemy (the parts the Thug needs):
 - `stage4/build.py` copies `BaseThug`/`HeavyMelee` (unit), `HeavyMelee` (weapon, projectile) and the Thug animation file from Hades 1, applying the mod's edits. It drops `BaseThug`'s collision weapon, whose base `1_BaseTrapWeapon` Hades II lacks. Output goes to `Game/{Units,Weapons,Projectiles,Animations}/ZZMacPortSpikeThug.sjson`.
 - Copies the 6 Thug Bink videos and atlases (`.bik`, `.bik_atlas`) into `Movies/1080p/` and `Movies/720p/`.
 - `stage4/spike.lua`: hand-converted `EnemyData.HeavyMelee` (`AggroAI`) and `WeaponData.HeavyMelee`. Encounter `MacPortSpikeThugEncounter`: one wave of 3 Thugs. The room lists the Thug Binks so `StartRoomPreLoadBinks` loads them. No `BiomeF`.
+
+Applied 2026-11-27 22:27. Save backup: `../save-backups/hades2-20261127-222706-pre-stage4`.
