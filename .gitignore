@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+# Created by stageN.sh apply: copies of game files and the list of added files
+stage*/state/
+.DS_Store
