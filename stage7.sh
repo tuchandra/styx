@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Stage 7: Zagreus' Journey itself, through MacShim (README "Stage 7").
+#   1. Offline (desktop Lua 5.2, nothing in the game changes): build MacShim with the mod and its 13 dependencies,
+#      run the mod's own first-time setup and every sjson hook (tools/offline.lua install), record its runtime reads
+#      (runtime), build the in-game MacShim folder, and load it once more with in-game file access (check).
+#   2. Game install: link the mod's files and the copied Hades 1 files into Content, replace the hooked vanilla sjson
+#      files, add Content/Scripts/MacShim, apply the lovely patches and hook Main.lua/RoomLogic.lua (as stage 6).
+# Usage: ./stage7.sh build | apply | revert | log
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+CONTENT="$HOME/Library/Application Support/Steam/steamapps/common/Hades II/Hades II.app/Contents/Resources/Content"
+H1="$HOME/Library/Application Support/Steam/steamapps/common/Hades/Game.macOS.app/Contents/Resources"
+SAVES="$HOME/Library/Application Support/Supergiant Games/Hades II"
+STATE="$HERE/stage7/state"
+BUILD="$HERE/stage7/build"
+LOG="$SAVES/Hades II.log"
+LUA="$HOME/.local/lua52/bin/lua"
+DEPS="$HERE/../thunderstore-deps"
+MOD="$HERE/../Hades-II-HadesBiomes"
+LPEG="$HERE/../LuLPeg/lulpeg.lua"
+SHIM_DIR="$CONTENT/Scripts/MacShim"
+# Latest Thunderstore versions (a mod manager installs the newest, not the listed minimum; README "Stage 7").
+PLUGINS=(
+  "$DEPS/LuaENVY-ENVY-1.2.1"
+  "$DEPS/SGG_Modding-ENVY-1.2.1"
+  "$DEPS/SGG_Modding-SJSON-1.0.3"
+  "$DEPS/SGG_Modding-Chalk-2.1.2"
+  "$DEPS/SGG_Modding-ReLoad-1.0.3"
+  "$DEPS/SGG_Modding-DemonDaemon-1.1.1"
+  "$DEPS/SGG_Modding-ModUtil-4.0.1"
+  "$DEPS/zannc-GodsAPI-2.1.5"
+  "$DEPS/zannc-KeepsakeExtender-2.0.4"
+  "$DEPS/zannc-SharedKeepsakePort-1.5.0"
+  "$DEPS/NikkelM-Cosmetics_API-3.0.2"
+  "$DEPS/NikkelM-Music_Maker_API-1.1.0"
+  "$DEPS/NikkelM-Hades_OST_for_the_Music_Maker-1.5.4"
+  "$MOD"
+)
+LOVELY=(
+  "$MOD"/src/lovely/*.toml
+  "$DEPS"/NikkelM-Cosmetics_API-3.0.2/plugins/lovely/*.toml
+  "$DEPS"/zannc-KeepsakeExtender-2.0.4/plugins/lovely/*.toml
+)
+# Lovely targets plus the two scripts the engine loads directly. Originals go to $STATE/orig/Scripts/.
+MODIFIED=(Main.lua RoomLogic.lua CombatLogic.lua EncounterLogic.lua EventPresentation.lua FamiliarCostumeLogic.lua
+  FamiliarCostumePresentation.lua KeepsakeLogic.lua MetaUpgradeCardScreenLogic.lua MetaUpgradeCardScreenPresentation.lua)
+
+require_not_running() {
+  if pgrep -x "Hades II" >/dev/null; then
+    echo "Hades II is running. Quit it first." >&2
+    exit 1
+  fi
+}
+
+# Adds text as the first or last line of a file, using the file's own line ending (Main.lua is CRLF).
+add_line() {
+  local where="$1" file="$2" text="$3" eol=$'\n'
+  grep -q $'\r' "$file" && eol=$'\r\n'
+  local tmp
+  tmp="$(mktemp)"
+  if [[ "$where" == top ]]; then
+    { printf '%s%s' "$text" "$eol"; cat "$file"; } > "$tmp"
+  else
+    { cat "$file"; printf '%s%s%s' "$eol" "$text" "$eol"; } > "$tmp"
+  fi
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+}
+
+build_shim() {
+  (cd "$HERE" && uv run -q tools/build_shim.py "$1" --root "$SHIM_DIR" --lpeg "$LPEG" "${@:2}" "${PLUGINS[@]}")
+}
+
+offline() {
+  "$LUA" "$HERE/tools/offline.lua" "$1" "$SHIM_DIR" "$2" "$BUILD/staging" "$H1" > "$BUILD/$1.log" 2>&1 \
+    || { tail -20 "$BUILD/$1.log" >&2; echo "offline $1 pass failed, see $BUILD/$1.log" >&2; exit 1; }
+  tail -1 "$BUILD/$1.log"
+}
+
+build() {
+  [[ -d "$STATE" ]] && { echo "Stage 7 is applied; the offline passes read vanilla files. Revert first." >&2; exit 1; }
+  rm -rf "$BUILD"
+  mkdir -p "$BUILD"
+  # What a Hell2Modding user sets in the mod manager: where Hades is, and run the first-time setup.
+  cat > "$BUILD/install_config.lua" <<EOF
+return {
+	["NikkelM-Zagreus_Journey.cfg"] = {
+		["config.debugging|hadesGameFolder"] = "$H1",
+		["config.debugging|firstTimeSetup"] = true,
+	},
+}
+EOF
+  build_shim "$BUILD/install-shim" --config-values "$BUILD/install_config.lua"
+  offline install "$BUILD/install-shim"
+  offline runtime "$BUILD/install-shim"
+  build_shim "$BUILD/MacShim" --config-values "$BUILD/staging/config_values.lua" \
+    --vfs-list "$BUILD/staging/runtime_reads.txt" --exists-list "$BUILD/staging/exists.txt" \
+    --extra "$BUILD/staging/map_groups.lua"
+  rm -f "$BUILD/MacShim/plugin_data_sources.lua"
+  offline check "$BUILD/MacShim"
+  echo "Built $BUILD/MacShim; $(wc -l < "$BUILD/staging/placements.tsv") files to place in Content."
+}
+
+apply() {
+  require_not_running
+  for n in 1 2 3 4 5 6; do
+    [[ -d "$HERE/stage$n/state" ]] && { echo "Stage $n is still applied. Run ./stage$n.sh revert first." >&2; exit 1; }
+  done
+  [[ -d "$STATE" ]] && { echo "Already applied (state dir exists). Run revert first." >&2; exit 1; }
+  [[ -e "$SHIM_DIR" ]] && { echo "Refusing to overwrite $SHIM_DIR" >&2; exit 1; }
+  [[ -f "$BUILD/MacShim/plugins.lua" && -f "$BUILD/staging/placements.tsv" ]] || { echo "Run ./stage7.sh build first." >&2; exit 1; }
+
+  local backup="$HERE/../save-backups/hades2-$(date +%Y%m%d-%H%M%S)-pre-stage7"
+  mkdir -p "$backup"
+  cp -Rp "$SAVES" "$backup/"
+  echo "Saves backed up to $backup"
+
+  mkdir -p "$STATE/orig/Scripts"
+  for f in "${MODIFIED[@]}"; do
+    cp -p "$CONTENT/Scripts/$f" "$STATE/orig/Scripts/$f"
+  done
+  echo "$SHIM_DIR" > "$STATE/shim-dir.txt"
+
+  (cd "$HERE" && uv run -q tools/place_files.py apply "$BUILD/staging/placements.tsv" "$CONTENT" "$STATE/placed")
+  cp -Rp "$BUILD/MacShim" "$SHIM_DIR"
+  (cd "$HERE" && uv run -q tools/apply_lovely.py "$CONTENT/Scripts" "${LOVELY[@]}")
+
+  # Hell2Modding loads plugins just before Main.lua runs, then fires pre-import for it (as stage 6).
+  add_line top "$CONTENT/Scripts/Main.lua" \
+    "MacShimRoot = \"$SHIM_DIR\"; local macShimOk, macShimErr = pcall( function() assert( loadfile( MacShimRoot .. \"/macshim.lua\" ) )(); MacShim.Start() end ); MacShimBootError = not macShimOk and tostring( macShimErr ) or nil"
+  add_line bottom "$CONTENT/Scripts/Main.lua" 'if MacShim then MacShim.PostImport( "Main.lua" ) end'
+  add_line top "$CONTENT/Scripts/RoomLogic.lua" 'if MacShim then MacShim.PreImport( "RoomLogic.lua" ) end'
+  add_line bottom "$CONTENT/Scripts/RoomLogic.lua" \
+    'if MacShimBootError then LoadPackages({ Name = "MacPortSpikeLog_shim_boot_failed_" .. string.gsub( string.sub( MacShimBootError, 1, 150 ), "[^%w%-]", "_" ), IgnoreAssert = true }) end; if MacShim then MacShim.PostImport( "RoomLogic.lua" ) end'
+  echo "Applied. Modified Scripts: ${MODIFIED[*]}. Added: $SHIM_DIR and the files in $STATE/placed/added.txt."
+}
+
+revert() {
+  require_not_running
+  [[ -d "$STATE" ]] || { echo "Nothing to revert." >&2; exit 1; }
+  if [[ -f "$STATE/shim-dir.txt" && "$(cat "$STATE/shim-dir.txt")" == "$CONTENT/Scripts/MacShim" ]]; then
+    rm -rf "$CONTENT/Scripts/MacShim"
+  fi
+  (cd "$HERE" && uv run -q tools/place_files.py revert "$CONTENT" "$STATE/placed")
+  for f in "${MODIFIED[@]}"; do
+    [[ -f "$STATE/orig/Scripts/$f" ]] && cp -p "$STATE/orig/Scripts/$f" "$CONTENT/Scripts/$f"
+  done
+  rm -rf "$STATE"
+  echo "Reverted."
+}
+
+log() {
+  grep -nE "MacPortSpike|World::Begin|Script error|rror code|Assert" "$LOG" \
+    | grep -vE "gamecontrollerdb|\.bank -- rb|Familiar\.pkg_manifest|(LaunchScreen|InGameUI|MainMenuScreen|CloudSyncDialog|RemoteProfileScreen)\.sjson" \
+    | sed "s|$CONTENT|<C>|g" || true
+}
+
+case "${1:-}" in
+  build) build ;;
+  apply) apply ;;
+  revert) revert ;;
+  log) log ;;
+  *) echo "Usage: $0 build | apply | revert | log" >&2; exit 1 ;;
+esac

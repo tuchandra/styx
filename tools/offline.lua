@@ -8,13 +8,16 @@
 --   runtime  Loads the plugins again with the installed state (config values from the install pass) and records
 --            which files they read. Those become the in-game virtual files (STAGING/runtime_reads.txt), and every
 --            installed file goes into STAGING/exists.txt.
+--   check    Loads the final in-game build (BUILD) with the in-game shim's own io (virtual files, exists index), so
+--            a missing virtual file shows up here instead of in the game. Only loadfile is mapped to BUILD.
 --
 -- ROOT is the folder's in-game path (Content/Scripts/MacShim); BUILD is where that build really is.
 --
--- Usage: ~/.local/lua52/bin/lua tools/offline.lua install|runtime ROOT BUILD STAGING H1_RESOURCES
+-- Usage: ~/.local/lua52/bin/lua tools/offline.lua install|runtime|check ROOT BUILD STAGING H1_RESOURCES
 
 local mode, ROOT, BUILD, STAGING, H1 = arg[1], arg[2], arg[3], arg[4], arg[5]
-assert( mode == "install" or mode == "runtime", "usage: offline.lua install|runtime ROOT BUILD STAGING H1_RESOURCES" )
+assert( mode == "install" or mode == "runtime" or mode == "check",
+	"usage: offline.lua install|runtime|check ROOT BUILD STAGING H1_RESOURCES" )
 assert( ROOT and BUILD and STAGING and H1, "missing arguments" )
 
 local realIo, realOs, realLoadfile = io, os, loadfile
@@ -55,7 +58,9 @@ local function writeAll( real, text )
 	f:close()
 end
 
-local dataSources = realLoadfile( BUILD .. "/plugin_data_sources.lua" )()
+-- Where each plugin's plugins_data files really are (not in the in-game build).
+local dataSourcesChunk = realLoadfile( BUILD .. "/plugin_data_sources.lua" )
+local dataSources = dataSourcesChunk and dataSourcesChunk() or {}
 
 -- Virtual path -> real path. Writes always map into STAGING.
 local links = {}      -- virtual dest -> real source, from rom.path.copy_file
@@ -219,6 +224,7 @@ local S = MacShim
 local rom = S.rom
 
 -- Desktop versions of what the in-game shim can't do.
+local function useDesktopFiles()
 for k in pairs( S.io ) do S.io[k] = nil end
 for k, v in pairs( shimIo ) do S.io[k] = v end
 S.os.clock = realOs.clock
@@ -263,6 +269,8 @@ function rom.path.copy_file( src, dest )
 	removed[dest] = nil
 	return true
 end
+end
+if mode ~= "check" then useDesktopFiles() end
 
 -- Engine load order (README "Stage 6"): Main.lua with the shim at its top, RoomLogic.lua, then the first map.
 local function runScript( name )
@@ -412,12 +420,18 @@ if mode == "install" then
 	for _, path in ipairs( S.registered.sjson ) do placeVirtual( path ) end
 	for _, file in ipairs( S.registered.plugin ) do placeVirtual( file.path ) end
 	for dest in pairs( links ) do placeVirtual( dest ) end
+	-- Hell2Modding also registers every .sjson file in each mod's Hell2Modding-SJSON folder at startup.
+	local found = realIo.popen( "cd " .. quote( STAGING .. "/root" ) .. " && find plugins_data -path '*/Hell2Modding-SJSON/*' -type f" )
+	for line in found:lines() do placeVirtual( ROOT .. "/" .. line ) end
+	found:close()
 	for guid, source in pairs( dataSources ) do
 		local p = realIo.popen( "cd " .. quote( source ) .. " && find . -type f" )
 		for line in p:lines() do
 			local rel = line:gsub( "^%./", "" )
 			if rel:match( "^Content/" ) then
 				place( "add", source .. "/" .. rel, rel:sub( 9 ) )
+			elseif rel:match( "^Hell2Modding%-SJSON/" ) then
+				place( "add", source .. "/" .. rel, "Game/" .. rel:sub( 20 ) )
 			elseif rel:match( "^[^/]+%.pkg$" ) or rel:match( "^[^/]+%.pkg_manifest$" ) then
 				-- Loaded by absolute path under Hell2Modding; MacShim's LoadPackages wrapper uses the bare name.
 				place( "add", source .. "/" .. rel, "Packages/1080p/" .. rel )
@@ -457,6 +471,12 @@ if mode == "install" then
 	print( string.format( "install pass: %d hooked files, %d copies, %d failures, %.0fs", #outputs,
 		( function() local n = 0 for _ in pairs( links ) do n = n + 1 end return n end )(), S.failures,
 		realOs.clock() - started ) )
+elseif mode == "check" then
+	loadGame()
+	local zj = rom.mods["NikkelM-Zagreus_Journey"]
+	print( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %.0fs", S.failures,
+		tostring( zj and zj.IsValidInstallation ), realOs.clock() - started ) )
+	if not ( zj and zj.IsValidInstallation ) then S.failures = S.failures + 1 end
 else
 	local manifest = assert( realLoadfile( STAGING .. "/manifest.lua" ) )()
 	for dest, src in pairs( manifest.links ) do links[dest] = src end
