@@ -71,6 +71,16 @@ local function readVirtual( path )
 	end
 	return loadfile( file )()
 end
+-- Files that exist in the game install but that Lua can't read (packages, videos, banks, installed sjson).
+S.exists = {}
+do
+	local index = loadfile( S.root .. "/exists_index.lua" )
+	if index ~= nil then
+		for _, path in ipairs( index() ) do
+			S.exists[normalize( path )] = true
+		end
+	end
+end
 
 -- io: read-only virtual files; writes are dropped.
 local fileMethods = {}
@@ -110,6 +120,9 @@ function S.io.open( path, mode )
 		return setmetatable( { text = "", pos = 1 }, fileMethods )
 	end
 	local text = readVirtual( path )
+	if text == nil and S.exists[normalize( path )] then
+		text = ""
+	end
 	if text == nil then
 		return nil, path .. ": No such file or directory (MacShim vfs)"
 	end
@@ -157,6 +170,8 @@ end
 local rom = {}
 S.rom = rom
 rom.game = _G
+-- Lovely patches to game scripts refer to rom.mods, so Hell2Modding's rom is a game global too.
+_G.rom = rom
 
 rom.log = {}
 function rom.log.info( ... ) S.log( "info", ... ) end
@@ -184,7 +199,12 @@ function rom.path.stem( path )
 end
 function rom.path.create_directory() return true end
 function rom.path.exists( path )
-	return S.vfs[normalize( path )] ~= nil or loadfile( path ) ~= nil
+	path = normalize( path )
+	return S.vfs[path] ~= nil or S.exists[path] ~= nil or loadfile( path ) ~= nil
+end
+function rom.path.copy_file( src, dest )
+	S.log( "unsupported rom.path.copy_file", src )
+	return false, "MacShim can't copy files in-game"
 end
 function rom.path.get_files() return {} end
 function rom.path.get_directories() return {} end
@@ -195,6 +215,7 @@ function rom.paths.Content() return S.content end
 function rom.paths.config() return S.root .. "/config" end
 function rom.paths.plugins() return S.root .. "/plugins" end
 function rom.paths.plugins_data() return S.root .. "/plugins_data" end
+function rom.paths.GameInstall() return string.match( S.content, "^(.*)/[^/]+$" ) end
 
 S.preImport = {}
 S.postImport = {}
@@ -217,11 +238,53 @@ function rom.data.on_sjson_read_as_string( callback, path )
 	S.sjsonHooks[path] = S.sjsonHooks[path] or {}
 	table.insert( S.sjsonHooks[path], callback )
 end
+rom.data.SJSON_DATA_DIR_NAME = "Hell2Modding-SJSON"
+-- Hell2Modding hands these files to the engine; on Mac the stage script copies them into Content instead.
+S.registered = { sjson = {}, plugin = {} }
+function rom.data.register_sjson_file( path )
+	table.insert( S.registered.sjson, normalize( path ) )
+	return true
+end
+function rom.data.register_plugin_file( name, path )
+	table.insert( S.registered.plugin, { name = name, path = normalize( path ) } )
+	return true
+end
+-- Only used as keys for load_package_overrides_set, so the name itself is enough.
+function rom.data.get_hash_guid_from_string( name ) return name end
+S.packageOverrides = {}
+function rom.data.load_package_overrides_set( name, overrides )
+	S.packageOverrides[name] = overrides
+end
 setmetatable( rom.data, { __index = function( _, key )
 	return function()
 		S.log( "unsupported rom.data." .. tostring( key ) )
 	end
 end } )
+
+S.audioBanks = {}
+rom.audio = {}
+function rom.audio.load_bank( path )
+	table.insert( S.audioBanks, normalize( path ) )
+	S.log( "unsupported rom.audio.load_bank", rom.path.filename( path ) )
+	return false
+end
+rom.tethers = {}
+function rom.tethers.add()
+	if not S.warnedTethers then
+		S.warnedTethers = true
+		S.log( "unsupported rom.tethers.add" )
+	end
+end
+rom.inputs = {}
+function rom.inputs.enable_vanilla_debug_keybinds() end
+function rom.inputs.on_key_pressed() end
+-- ImGui is only called from GUI callbacks, which never run here.
+local function noop() end
+rom.ImGui = setmetatable( {}, { __index = function() return noop end } )
+for _, name in ipairs( { "ImGuiCol", "ImGuiTreeNodeFlags", "ImGuiWindowFlags", "ImGuiCond", "ImGuiKey",
+	"ImGuiInputTextFlags", "ImGuiStyleVar", "ImGuiComboFlags", "ImGuiSelectableFlags" } ) do
+	rom[name] = setmetatable( {}, { __index = function() return 0 end } )
+end
 
 -- Chalk needs rom.config.config_file and rom.toml. Config lives in memory: plugins get config.lua's defaults.
 local configEntry = {}
@@ -229,10 +292,23 @@ configEntry.__index = configEntry
 function configEntry:get() return self.value end
 function configEntry:set( value ) self.value = value end
 
+-- Saved values come from config_values.lua (written by the offline install pass), keyed by file name, then
+-- "section|key". Values a plugin sets are kept in S.configFiles so the offline pass can save them.
+S.configValues = {}
+do
+	local values = loadfile( S.root .. "/config_values.lua" )
+	if values ~= nil then
+		S.configValues = values()
+	end
+end
+S.configFiles = {}
 local configFile = {}
 configFile.__index = configFile
 function configFile:new( path )
-	return setmetatable( { config_file_path = path, entries = {} }, configFile )
+	local name = rom.path.filename( path )
+	local file = setmetatable( { config_file_path = path, entries = {}, name = name }, configFile )
+	S.configFiles[name] = file
+	return file
 end
 function configFile:bind( section, key, default )
 	for definition, entry in pairs( self.entries ) do
@@ -240,9 +316,24 @@ function configFile:bind( section, key, default )
 			return entry
 		end
 	end
-	local entry = setmetatable( { value = default }, configEntry )
+	local value = default
+	local saved = S.configValues[self.name]
+	if saved ~= nil and saved[section .. "|" .. key] ~= nil then
+		value = saved[section .. "|" .. key]
+	end
+	local entry = setmetatable( { value = value }, configEntry )
 	self.entries[{ section = section, key = key }] = entry
 	return entry
+end
+function S.configSnapshot()
+	local snapshot = {}
+	for name, file in pairs( S.configFiles ) do
+		snapshot[name] = {}
+		for definition, entry in pairs( file.entries ) do
+			snapshot[name][definition.section .. "|" .. definition.key] = entry.value
+		end
+	end
+	return snapshot
 end
 function configFile:remove( section, key )
 	for definition in pairs( self.entries ) do
@@ -301,6 +392,7 @@ function S.loadPlugin( info )
 		plugins_mod_folder_path = folder,
 		config_mod_folder_path = S.root .. "/config/" .. info.guid,
 		plugins_data_mod_folder_path = S.root .. "/plugins_data/" .. info.guid,
+		sjson_data_path = S.root .. "/plugins_data/" .. info.guid .. "/Hell2Modding-SJSON",
 	}
 	rom.mods[info.guid] = env
 	table.insert( rom.mods.loading_order, info.guid )
