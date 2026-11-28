@@ -251,3 +251,12 @@ A Hell2Modding detail that matters: `rom.path.combine` skips non-string argument
 - applies the lovely patches to 8 scripts and adds the stage 6 hook lines to `Main.lua`/`RoomLogic.lua` (originals in `stage7/state/orig/Scripts/`).
 
 Undo: `./stage7.sh revert`, which deletes every added file (from `stage7/state/placed/added.txt`), moves the 62 originals back, restores the 10 scripts and deletes `Scripts/MacShim/`. Fallbacks: `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game; it doesn't remove added Movies/Maps/Packages files) or Steam → Verify integrity.
+
+Load test 1 (23:40). Applied, launched to the main menu, quit. All 14 plugins loaded, then the mod's load failed: `FAILED post RoomLogic.lua: not enough memory`. The game's Lua runs out of memory where desktop Lua doesn't. On desktop the load peaked at 250 MB, in LuLPeg decoding the mod's Hades 1 sjson. Reverted to measure on vanilla scripts.
+
+Fix: **sjson decode cache.** The runtime pass saves each decode's input text and result (`decoded/NNNN.lua`, 12 files, 2.2 MB, with SJSON's order/array metatables). MacShim's wrapped `decode` returns a fresh copy of the saved table when the text matches, so LuLPeg never runs in-game. Texts are compared without `\r`, because virtual files are Lua long strings, which turn CRLF into LF. Also: a full GC before the RoomLogic post-import (where the mod loads) and a more eager GC during it. And the shim log now carries the Lua heap size, along with the mod's `[Script Loading]` steps and its `print` output (it prints its errors).
+
+Load test 2 (23:51). Applied again, launched to the main menu, quit.
+- **The mod loaded: "Mod loaded successfully!"**, with no script errors. All `[Script Loading]` steps ran, the late imports ran, and the hidden config said the install is valid.
+- Lua heap: 67 MB after the game's own scripts (that's the base game, plus 2 MB for the plugins), 118 MB at the peak of the mod's load, 100 MB after it. So the mod adds about 33 MB, half again the base game's Lua data. On desktop Lua 5.2 the same load peaks at about 180 MB, because its GC is lazier.
+- The only new engine error: no Metal shader file for the mod's `NikkelM-HadesBiomesMainMenu` package. The engine looks for one for every package name, even the shim's log lines. Probably harmless.

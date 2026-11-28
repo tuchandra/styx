@@ -177,7 +177,14 @@ _G.rom = rom
 rom.log = {}
 function rom.log.info( ... ) S.log( "info", ... ) end
 function rom.log.warning( ... ) S.log( "warning", ... ) end
-function rom.log.debug( ... ) end
+-- Debug lines are too many to log in-game (each is a file open), except Zagreus' Journey's "[Script Loading]" steps,
+-- which get the Lua heap size: they show where memory goes (README "Stage 7").
+S.debugPattern = "^%[Script Loading%]"
+function rom.log.debug( msg, ... )
+	if type( msg ) == "string" and string.find( msg, S.debugPattern ) then
+		S.log( "debug", S.memory(), msg, ... )
+	end
+end
 function rom.log.error( arg, level )
 	S.log( "error", arg )
 	error( arg, ( level or 1 ) + 1 )
@@ -383,6 +390,8 @@ pluginG.rom = rom
 pluginG.io = S.io
 pluginG.os = S.os
 pluginG.require = shimRequire
+-- The game's print goes nowhere, and Zagreus' Journey prints its errors.
+pluginG.print = function( ... ) S.log( "print", ... ) end
 pluginG._G = pluginG
 S.pluginG = pluginG
 
@@ -434,10 +443,14 @@ function S.wrapSjsonDecode( env )
 end
 
 S.failures = 0
+local function memory()
+	return string.format( "%.0fMB", collectgarbage( "count" ) / 1024 )
+end
+S.memory = memory
 local function report( what, ok, err )
 	if not ok then
 		S.failures = S.failures + 1
-		S.log( "FAILED", what, err )
+		S.log( "FAILED", what, memory(), err )
 	end
 	return ok
 end
@@ -467,7 +480,7 @@ function S.loadPlugin( info )
 	end
 	local ok, runErr = xpcall( chunk, debug.traceback )
 	if report( info.guid .. " main.lua", ok, runErr ) then
-		S.log( "loaded", info.guid )
+		S.log( "loaded", info.guid, memory() )
 		if info.guid == "SGG_Modding-SJSON" then
 			S.wrapSjsonDecode( env )
 		end
@@ -571,9 +584,19 @@ end
 function S.PostImport( name )
 	if name == "RoomLogic.lua" then
 		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (README "Stage 7": memory cap).
+		-- and collect eagerly while it runs: it leaves ~3x its live data as garbage.
 		collectgarbage()
+		S.log( "RoomLogic.lua loaded", memory() )
+		S.gcPause = collectgarbage( "setpause", 100 )
+		S.gcStepmul = collectgarbage( "setstepmul", 400 )
 	end
 	fire( S.postImport, name, "post" )
+	if name == "RoomLogic.lua" then
+		collectgarbage( "setpause", S.gcPause )
+		collectgarbage( "setstepmul", S.gcStepmul )
+		collectgarbage()
+		S.log( "post-import RoomLogic.lua done", memory() )
+	end
 	if name == "RoomLogic.lua" then
 		S.installPackageHooks()
 		if not S.canEmit then
