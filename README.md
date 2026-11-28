@@ -110,7 +110,7 @@ In-game, MacShim serves them from `Content/Scripts/MacShim/config_values.lua`, w
 
 1. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into MacShim as Lua. It can be tested offline first.
 2. **Play the later regions.** Asphodel and beyond load more music banks and maps, and the later bosses have custom code. Reaching them needs beating Megaera, or a test hook that starts a run in a given room (`StartOver` takes `args.StartingRoomName`; see history, stage 3).
-3. **A launcher app**, like `../hades2-mac-mods/launcher`: a SwiftUI app of about 640 lines with a build script. Ours would launch the game's executable directly, as `play.sh` does (a Steam launch can't carry `DYLD_*`), show install status, and apply or revert the mod. It could also offer a **start-in-region** option for testing (`StartOver` with `args.StartingRoomName`, set through a MacShim flag). A Steam launch option (`DYLD_INSERT_LIBRARIES=… %command%`) is an untested alternative.
+3. **A launcher app**, like `../hades2-mac-mods/launcher`: a SwiftUI app of about 640 lines with a build script. Ours would launch the game's executable directly, as `play.sh` does, show install status, and apply or revert the mod. It could also offer a **start-in-region** option for testing (`StartOver` with `args.StartingRoomName`, set through a MacShim flag). A Steam launch option (`DYLD_INSERT_LIBRARIES=… %command%`) is an untested alternative.
 4. **A settings override file** for the build, in place of the ImGui overlay.
 5. **Other languages:** `STAGE7_TEXT_LANGS="en fr …" ./stage7.sh apply`. Check the probe log's string count; the table has room for 2,097,152.
 6. **Publish** (see below).
