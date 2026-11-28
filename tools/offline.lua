@@ -1,0 +1,486 @@
+-- Offline passes for MacShim, run with desktop Lua 5.2 (~/.local/lua52/bin/lua). They load the same MacShim build
+-- the game will load, at the same virtual paths, but with real file access: reads come from the Hades II/Hades 1
+-- installs, and every write lands in STAGING (never in a game folder).
+--
+--   install  Runs the plugins' first-time setup (Zagreus' Journey copies Hades 1 files and writes sjson files) and
+--            then applies every recorded sjson hook to the vanilla file, the way Hell2Modding does as the engine reads
+--            it. Writes STAGING/manifest.lua: hook outputs, registered files, recorded copies, config values.
+--   runtime  Loads the plugins again with the installed state (config values from the install pass) and records
+--            which files they read. Those become the in-game virtual files (STAGING/runtime_reads.txt), and every
+--            installed file goes into STAGING/exists.txt.
+--
+-- ROOT is the folder's in-game path (Content/Scripts/MacShim); BUILD is where that build really is.
+--
+-- Usage: ~/.local/lua52/bin/lua tools/offline.lua install|runtime ROOT BUILD STAGING H1_RESOURCES
+
+local mode, ROOT, BUILD, STAGING, H1 = arg[1], arg[2], arg[3], arg[4], arg[5]
+assert( mode == "install" or mode == "runtime", "usage: offline.lua install|runtime ROOT BUILD STAGING H1_RESOURCES" )
+assert( ROOT and BUILD and STAGING and H1, "missing arguments" )
+
+local realIo, realOs, realLoadfile = io, os, loadfile
+local CONTENT = ROOT:match( "^(.*)/Scripts/[^/]+$" )
+local H1_CONTENT = H1 .. "/Content"
+local started = realOs.clock()
+
+local function normalize( path )
+	path = string.gsub( path, "\\", "/" )
+	path = string.gsub( path, "/+", "/" )
+	path = string.gsub( path, "/%./", "/" )
+	return path
+end
+local function under( path, prefix )
+	if path == prefix then return "" end
+	if string.sub( path, 1, #prefix + 1 ) == prefix .. "/" then
+		return string.sub( path, #prefix + 2 )
+	end
+	return nil
+end
+local function quote( s ) return string.format( "%q", s ) end
+local function shell( cmd ) assert( realOs.execute( cmd ), cmd ) end
+local function fileExists( real )
+	local f = realIo.open( real, "rb" )
+	if f then f:close() return true end
+	return false
+end
+local function readAll( real )
+	local f = assert( realIo.open( real, "rb" ) )
+	local text = f:read( "*a" )
+	f:close()
+	return text
+end
+local function writeAll( real, text )
+	shell( "mkdir -p " .. quote( real:match( "^(.*)/[^/]+$" ) ) )
+	local f = assert( realIo.open( real, "wb" ) )
+	f:write( text )
+	f:close()
+end
+
+local dataSources = realLoadfile( BUILD .. "/plugin_data_sources.lua" )()
+
+-- Virtual path -> real path. Writes always map into STAGING.
+local links = {}      -- virtual dest -> real source, from rom.path.copy_file
+local removed = {}    -- virtual paths an uninstall deleted from STAGING's view
+local fakeFiles = {}  -- files the mod checks for that don't exist on Mac
+fakeFiles[H1 .. "/x64/Hades.exe"] = true
+local function staged( path )
+	local rel = under( path, ROOT )
+	if rel ~= nil then return STAGING .. "/root/" .. rel end
+	rel = under( path, CONTENT )
+	if rel ~= nil then return STAGING .. "/Content/" .. rel end
+	return nil
+end
+local function readable( path )
+	if removed[path] then return nil end
+	if links[path] then return links[path] end
+	local stage = staged( path )
+	if stage and fileExists( stage ) then return stage end
+	local rel = under( path, ROOT .. "/plugins_data" )
+	if rel ~= nil then
+		local guid, rest = rel:match( "^([^/]+)/?(.*)$" )
+		if guid and dataSources[guid] then return dataSources[guid] .. "/" .. rest end
+		return nil
+	end
+	rel = under( path, ROOT )
+	if rel ~= nil then return BUILD .. "/" .. rel end
+	if under( path, CONTENT ) or under( path, H1 ) then return path end
+	return nil
+end
+
+-- What the runtime pass records.
+local reads = {}
+local readOrder = {}
+
+local shimIo = {}
+function shimIo.open( path, fmode )
+	path = normalize( path )
+	fmode = fmode or "r"
+	if string.find( fmode, "[wa+]" ) then
+		local stage = staged( path )
+		if stage == nil then
+			error( "write outside the shim's folders: " .. path, 2 )
+		end
+		removed[path] = nil
+		links[path] = nil
+		shell( "mkdir -p " .. quote( stage:match( "^(.*)/[^/]+$" ) ) )
+		return realIo.open( stage, fmode )
+	end
+	local real = readable( path )
+	if real == nil then
+		return nil, path .. ": No such file or directory"
+	end
+	local f, err = realIo.open( real, fmode )
+	if f == nil then
+		return nil, err
+	end
+	-- Opening a file only to see that it exists (the mod checks ~1,200 this way) isn't a read.
+	local function record()
+		if not reads[path] and not under( path, ROOT .. "/plugins" ) then
+			reads[path] = real
+			table.insert( readOrder, path )
+		end
+	end
+	local handle = {}
+	function handle:read( ... ) record() return f:read( ... ) end
+	function handle:lines( ... ) record() return f:lines( ... ) end
+	function handle:seek( ... ) return f:seek( ... ) end
+	function handle:close() return f:close() end
+	return handle
+end
+function shimIo.lines( path, ... )
+	return assert( shimIo.open( path ) ):lines( ... )
+end
+shimIo.write = realIo.write
+shimIo.read = realIo.read
+
+-- Match the game's globals (README "Stage 5"), then give the shim its io/os/loadfile through MacShim's own tables.
+for _, name in ipairs( { "io", "os", "require", "package", "loadstring", "unpack", "setfenv", "getfenv", "module" } ) do
+	_G[name] = nil
+end
+local function mappedLoadfile( path, ... )
+	if type( path ) == "string" then
+		local real = readable( normalize( path ) )
+		if real == nil then
+			return nil, "cannot open " .. path
+		end
+		return realLoadfile( real, ... )
+	end
+	return realLoadfile( path, ... )
+end
+loadfile = mappedLoadfile
+function dofile( path ) return assert( mappedLoadfile( path ) )() end
+
+MacShimEmit = function( msg ) print( "shim | " .. msg ) end
+
+-- The game's own Lua runs for real (Main.lua, RoomLogic.lua and everything they Import), so plugins see the real
+-- game data. Engine natives are stubbed: every capitalised name the scripts call but never define.
+local SCRIPTS = CONTENT .. "/Scripts"
+local natives = {}
+do
+	local defined, called = {}, {}
+	local p = realIo.popen( "ls " .. quote( SCRIPTS ) )
+	for name in p:lines() do
+		if name:match( "%.lua$" ) then
+			local text = readAll( SCRIPTS .. "/" .. name )
+			for fn in text:gmatch( "function%s+([%a_][%w_]*)%s*%(" ) do defined[fn] = true end
+			-- Global assignments, also inside functions (GameState = {}), but not table fields (`Name = x,`).
+			for line in text:gmatch( "[^\n]+" ) do
+				local var, rest = line:match( "^%s*([%a_][%w_]*)%s*=([^=].*)$" )
+				-- A bare `Name =` line is a table field whose value starts on the next line.
+				if var and not rest:match( ",%s*$" ) and not rest:match( ",%s*%-%-.*$" ) and not rest:match( "^%s*$" ) then
+					defined[var] = true
+				end
+			end
+			for fn in ( " " .. text ):gmatch( "[^%w_%.:]([%u][%w_]*)%s*[%({\"]" ) do called[fn] = true end
+			for fn in ( " " .. text ):gmatch( "[^%w_%.:]([%l_][%w_]*)%s*%(" ) do called[fn] = true end
+			-- Locals, parameters and loop variables aren't natives, even when called.
+			for name in text:gmatch( "local%s+([%a_][%w_]*)" ) do defined[name] = true end
+			for list in text:gmatch( "function%s*[%w_%.:]*%s*%(([^%)]*)%)" ) do
+				for name in list:gmatch( "[%a_][%w_]*" ) do defined[name] = true end
+			end
+			for list in text:gmatch( "for%s+([%w_,%s]-)%s+in%s" ) do
+				for name in list:gmatch( "[%a_][%w_]*" ) do defined[name] = true end
+			end
+		end
+	end
+	p:close()
+	local keywords = {}
+	for word in ( "and break do else elseif end false for function goto if in local nil not or repeat return then " ..
+		"true until while" ):gmatch( "%a+" ) do keywords[word] = true end
+	for fn in pairs( called ) do
+		if not defined[fn] and not keywords[fn] and _G[fn] == nil then
+			natives[fn] = true
+			_G[fn] = function() return nil end
+		end
+	end
+end
+-- Natives whose results the game's load-time code uses.
+local nativeResults = {
+	GetTime = 0,
+	GetConfigOptionValue = false, -- DemoMode = false makes RunData.lua load the full game
+}
+for fn, result in pairs( nativeResults ) do
+	_G[fn] = function() return result end
+end
+-- RandomLogic.lua's Rng: randomint(low, high, id), random(id), randomgaussian(id), randomseed(seed, id).
+function randomint( low ) return low end
+function random() return 0.5 end
+function randomgaussian() return 0 end
+function randomseed( _, id ) return id or 1 end
+-- No time passes and no map loads here, so threads and engine callbacks never run.
+function thread() end
+function wait() end
+function Import( name )
+	return assert( realLoadfile( SCRIPTS .. "/" .. name ) )()
+end
+
+MacShimRoot = ROOT
+assert( mappedLoadfile( ROOT .. "/macshim.lua" ) )()
+local S = MacShim
+local rom = S.rom
+
+-- Desktop versions of what the in-game shim can't do.
+for k in pairs( S.io ) do S.io[k] = nil end
+for k, v in pairs( shimIo ) do S.io[k] = v end
+S.os.clock = realOs.clock
+S.os.time = realOs.time
+S.os.date = realOs.date
+S.os.getenv = function() return nil end
+function S.os.remove( path )
+	path = normalize( path )
+	local stage = staged( path )
+	if stage and fileExists( stage ) then realOs.remove( stage ) end
+	links[path] = nil
+	removed[path] = true
+	return true
+end
+function S.os.rename( from, to )
+	local f = S.io.open( from, "rb" )
+	if not f then return nil, "no such file" end
+	local text = f:read( "*a" )
+	f:close()
+	writeAll( assert( staged( normalize( to ) ) ), text )
+	S.os.remove( from )
+	return true
+end
+function rom.path.exists( path )
+	path = normalize( path )
+	if fakeFiles[path] then return true end
+	local real = readable( path )
+	if real == nil then return false end
+	return realOs.execute( "test -e " .. quote( real ) ) == true
+end
+function rom.path.create_directory() return true end
+function rom.path.copy_file( src, dest )
+	src, dest = normalize( src ), normalize( dest )
+	local real = readable( src )
+	if real == nil or not fileExists( real ) then
+		return false, "source not found: " .. src
+	end
+	if staged( dest ) == nil then
+		return false, "destination outside the shim's folders: " .. dest
+	end
+	links[dest] = real
+	removed[dest] = nil
+	return true
+end
+
+-- Engine load order (README "Stage 6"): Main.lua with the shim at its top, RoomLogic.lua, then the first map.
+local function runScript( name )
+	local t0 = realOs.clock()
+	local chunk = assert( realLoadfile( SCRIPTS .. "/" .. name ) )
+	local ok, err = xpcall( chunk, debug.traceback )
+	if not ok then
+		S.log( "FAILED game script", name, err )
+		S.failures = S.failures + 1
+	end
+	S.log( string.format( "ran %s (%.1fs)", name, realOs.clock() - t0 ) )
+end
+local function loadGame()
+	S.Start()
+	runScript( "Main.lua" )
+	S.PostImport( "Main.lua" )
+	S.PreImport( "RoomLogic.lua" )
+	runScript( "RoomLogic.lua" )
+	S.PostImport( "RoomLogic.lua" )
+end
+
+-- The order the engine reads sjson folders in matters for one thing: Zagreus' Journey finishes its install in the
+-- last Animations hook. Folder order below, alphabetical inside a folder.
+local folderOrder = { "Game/Text/", "Game/GUI/", "Game/Units/", "Game/Weapons/", "Game/Projectiles/", "Game/Obstacles/",
+	"Game/MapGroups", "Game/Animations/" }
+local function hookRank( path )
+	local rel = under( path, CONTENT ) or path
+	for i, prefix in ipairs( folderOrder ) do
+		if string.sub( rel, 1, #prefix ) == prefix then return i end
+	end
+	return 0
+end
+
+local function serialize( value, indent )
+	indent = indent or ""
+	local t = type( value )
+	if t == "string" then return quote( value ) end
+	if t == "number" or t == "boolean" or t == "nil" then return tostring( value ) end
+	assert( t == "table", "can't save a " .. t )
+	local keys = {}
+	for k in pairs( value ) do table.insert( keys, k ) end
+	table.sort( keys, function( a, b )
+		if type( a ) == type( b ) then return a < b end
+		return type( a ) == "number"
+	end )
+	local inner = indent .. "\t"
+	local parts = {}
+	for _, k in ipairs( keys ) do
+		local key = type( k ) == "string" and "[" .. quote( k ) .. "]" or "[" .. tostring( k ) .. "]"
+		table.insert( parts, inner .. key .. " = " .. serialize( value[k], inner ) .. ",\n" )
+	end
+	return "{\n" .. table.concat( parts ) .. indent .. "}"
+end
+
+local function stagedFiles()
+	local list = {}
+	local p = realIo.popen( "cd " .. quote( STAGING ) .. " && find root Content -type f 2>/dev/null" )
+	for line in p:lines() do
+		local top, rest = line:match( "^([^/]+)/(.*)$" )
+		table.insert( list, ( top == "root" and ROOT or CONTENT ) .. "/" .. rest )
+	end
+	p:close()
+	return list
+end
+
+if mode == "install" then
+	shell( "rm -rf " .. quote( STAGING ) .. " && mkdir -p " .. quote( STAGING ) )
+	-- Settings Hell2Modding users set in the mod manager: where Hades is, and run the first-time setup.
+	local overrides = realLoadfile( BUILD .. "/config_values.lua" )
+	S.configValues = overrides and overrides() or {}
+	loadGame()
+
+	local paths = {}
+	for path in pairs( S.sjsonHooks ) do table.insert( paths, path ) end
+	table.sort( paths, function( a, b )
+		local ra, rb = hookRank( a ), hookRank( b )
+		if ra ~= rb then return ra < rb end
+		return a < b
+	end )
+	local outputs = {}
+	for _, path in ipairs( paths ) do
+		local real = readable( path )
+		if string.sub( path, 1, 1 ) ~= "/" then
+			-- Built from an uncalled rom.paths.Content (see rom.path.combine), so it never fires under Hell2Modding.
+			S.log( "skipped relative sjson hook", path )
+		elseif real == nil or not fileExists( real ) then
+			S.log( "FAILED sjson hook target missing", path )
+			S.failures = S.failures + 1
+		else
+			local content = readAll( real )
+			local t0 = realOs.clock()
+			local ok = true
+			for _, callback in ipairs( S.sjsonHooks[path] ) do
+				local good, result = xpcall( callback, debug.traceback, path, content )
+				if not good then
+					ok = false
+					S.log( "FAILED sjson hook", path, result )
+					S.failures = S.failures + 1
+					break
+				end
+				if result ~= nil then content = result end
+			end
+			if ok then
+				local stage = assert( staged( path ), "hooked file outside Content: " .. path )
+				writeAll( stage, content )
+				table.insert( outputs, path )
+				S.log( string.format( "hooked %s (%d callbacks, %.1fs)", under( path, CONTENT ),
+					#S.sjsonHooks[path], realOs.clock() - t0 ) )
+			end
+		end
+	end
+
+	-- Map groups as the engine will see them (first match wins), for MacShim's package override emulation.
+	local mapGroupsPath = CONTENT .. "/Game/MapGroups.sjson"
+	local mapGroups = rom.mods["SGG_Modding-SJSON"].decode( readAll( readable( mapGroupsPath ) ) )
+	local groupLines = {}
+	for _, group in ipairs( mapGroups.MapGroups ) do
+		for _, map in ipairs( group.Maps or {} ) do
+			table.insert( groupLines, "\t{ " .. quote( map.Name ) .. ", " .. quote( group.Name ) .. " }," )
+		end
+	end
+	writeAll( STAGING .. "/map_groups.lua", "return {\n" .. table.concat( groupLines, "\n" ) .. "\n}\n" )
+
+	-- Where each file goes in the game's Content folder. Hell2Modding serves plugins_data/<guid>/Content/X as Content/X
+	-- and plugins_data/<guid>/Hell2Modding-SJSON/X as Content/Game/X; on Mac the stage script links them there.
+	local placements, unplaced = {}, {}
+	local function place( kind, src, rel )
+		local old = placements[rel]
+		if old ~= nil and old.src ~= src then
+			S.log( "FAILED two sources for", rel, old.src, src )
+			S.failures = S.failures + 1
+		end
+		placements[rel] = { kind = kind, src = src }
+	end
+	local function placeVirtual( path )
+		local real = readable( path )
+		local rest = under( path, ROOT .. "/plugins_data" )
+		local rel = rest and ( rest:match( "^[^/]+/Content/(.+)$" ) or
+			( rest:match( "^[^/]+/Hell2Modding%-SJSON/(.+)$" ) and "Game/" .. rest:match( "^[^/]+/Hell2Modding%-SJSON/(.+)$" ) ) )
+		if real == nil or rel == nil then
+			table.insert( unplaced, path )
+		else
+			place( "add", real, rel )
+		end
+	end
+	for _, path in ipairs( outputs ) do place( "replace", staged( path ), under( path, CONTENT ) ) end
+	for _, path in ipairs( S.registered.sjson ) do placeVirtual( path ) end
+	for _, file in ipairs( S.registered.plugin ) do placeVirtual( file.path ) end
+	for dest in pairs( links ) do placeVirtual( dest ) end
+	for guid, source in pairs( dataSources ) do
+		local p = realIo.popen( "cd " .. quote( source ) .. " && find . -type f" )
+		for line in p:lines() do
+			local rel = line:gsub( "^%./", "" )
+			if rel:match( "^Content/" ) then
+				place( "add", source .. "/" .. rel, rel:sub( 9 ) )
+			elseif rel:match( "^[^/]+%.pkg$" ) or rel:match( "^[^/]+%.pkg_manifest$" ) then
+				-- Loaded by absolute path under Hell2Modding; MacShim's LoadPackages wrapper uses the bare name.
+				place( "add", source .. "/" .. rel, "Packages/1080p/" .. rel )
+				place( "add", source .. "/" .. rel, "Packages/720p/" .. rel )
+			else
+				table.insert( unplaced, ROOT .. "/plugins_data/" .. guid .. "/" .. rel )
+			end
+		end
+		p:close()
+	end
+	local rels = {}
+	for rel in pairs( placements ) do table.insert( rels, rel ) end
+	table.sort( rels )
+	local lines = {}
+	for _, rel in ipairs( rels ) do
+		table.insert( lines, placements[rel].kind .. "\t" .. placements[rel].src .. "\t" .. rel )
+	end
+	writeAll( STAGING .. "/placements.tsv", table.concat( lines, "\n" ) .. "\n" )
+	table.sort( unplaced )
+	for _, path in ipairs( unplaced ) do S.log( "not placed in Content", path ) end
+
+	local linkList = {}
+	for dest, src in pairs( links ) do linkList[dest] = src end
+	local manifest = {
+		content = CONTENT,
+		root = ROOT,
+		hookOutputs = outputs,
+		links = linkList,
+		registeredSjson = S.registered.sjson,
+		registeredPlugin = S.registered.plugin,
+		packageOverrides = S.packageOverrides,
+		audioBanks = S.audioBanks,
+		failures = S.failures,
+	}
+	writeAll( STAGING .. "/manifest.lua", "return " .. serialize( manifest ) .. "\n" )
+	writeAll( STAGING .. "/config_values.lua", "return " .. serialize( S.configSnapshot() ) .. "\n" )
+	print( string.format( "install pass: %d hooked files, %d copies, %d failures, %.0fs", #outputs,
+		( function() local n = 0 for _ in pairs( links ) do n = n + 1 end return n end )(), S.failures,
+		realOs.clock() - started ) )
+else
+	local manifest = assert( realLoadfile( STAGING .. "/manifest.lua" ) )()
+	for dest, src in pairs( manifest.links ) do links[dest] = src end
+	S.configValues = assert( realLoadfile( STAGING .. "/config_values.lua" ) )()
+	loadGame()
+
+	local out = {}
+	for _, path in ipairs( readOrder ) do
+		table.insert( out, path .. "\t" .. reads[path] )
+	end
+	writeAll( STAGING .. "/runtime_reads.txt", table.concat( out, "\n" ) .. "\n" )
+	local exists = stagedFiles()
+	for dest in pairs( links ) do table.insert( exists, dest ) end
+	for path in pairs( fakeFiles ) do table.insert( exists, path ) end
+	for guid, source in pairs( dataSources ) do
+		local p = realIo.popen( "cd " .. quote( source ) .. " && find . -type f" )
+		for line in p:lines() do
+			table.insert( exists, ROOT .. "/plugins_data/" .. guid .. "/" .. line:gsub( "^%./", "" ) )
+		end
+		p:close()
+	end
+	table.sort( exists )
+	writeAll( STAGING .. "/exists.txt", table.concat( exists, "\n" ) .. "\n" )
+	print( string.format( "runtime pass: %d files read, %d existing files, %d failures, %.0fs", #readOrder, #exists,
+		S.failures, realOs.clock() - started ) )
+end
+if S.failures > 0 then realOs.exit( 1 ) end

@@ -24,7 +24,8 @@ local function emit( msg )
 	end
 	local safe = string.gsub( msg, "[^%w%-]", "_" )
 	for i = 1, #safe, 150 do
-		LoadPackages({ Name = "MacPortSpikeLog_shim_" .. string.sub( safe, i, i + 149 ), IgnoreAssert = true })
+		( S.baseLoadPackages or LoadPackages )({ Name = "MacPortSpikeLog_shim_" .. string.sub( safe, i, i + 149 ),
+			IgnoreAssert = true })
 	end
 end
 function S.log( ... )
@@ -184,8 +185,25 @@ end
 function rom.log.refresh_filters() end
 
 rom.path = {}
+-- Like ReturnOfModdingBase's path.cpp (std::filesystem::path /=): non-string arguments are skipped, and an absolute
+-- part replaces what came before. GodsAPI passes rom.paths.Content uncalled, so its paths are relative there too.
 function rom.path.combine( ... )
-	return normalize( table.concat( { ... }, "/" ) )
+	local res = ""
+	for i = 1, select( "#", ... ) do
+		local part = select( i, ... )
+		if type( part ) == "number" then
+			part = tostring( part )
+		end
+		if type( part ) == "string" then
+			part = normalize( part )
+			if res == "" or string.sub( part, 1, 1 ) == "/" then
+				res = part
+			elseif part ~= "" then
+				res = res .. "/" .. part
+			end
+		end
+	end
+	return normalize( res )
 end
 function rom.path.get_parent( path )
 	return ( string.match( normalize( path ), "^(.*)/[^/]*$" ) ) or ""
@@ -420,10 +438,93 @@ end
 function S.PreImport( name )
 	fire( S.preImport, name, "pre" )
 end
+-- Packages. Hell2Modding's load_package_overrides_set turns one native LoadPackage into a list. The engine loads a
+-- map's group package (first MapGroups.sjson match) natively, out of Lua's sight, so after each map load we load
+-- the rest of that group's list; Lua LoadPackages calls are expanded directly. Plugins that load a package by its
+-- plugins_data path get the bare name; the stage script puts the file in Content/Packages.
+S.mapGroups = {}
+do
+	local groups = loadfile( S.root .. "/map_groups.lua" )
+	if groups ~= nil then
+		S.mapGroups = groups()
+	end
+end
+local function mapGroup( mapName )
+	for _, entry in ipairs( S.mapGroups ) do
+		local pattern, group = entry[1], entry[2]
+		if pattern == mapName or ( string.sub( pattern, -1 ) == "*" and
+			string.sub( mapName, 1, #pattern - 1 ) == string.sub( pattern, 1, -2 ) ) then
+			return group
+		end
+	end
+	return nil
+end
+local function packageName( name )
+	if type( name ) == "string" and string.sub( normalize( name ), 1, #S.root + 14 ) == S.root .. "/plugins_data/" then
+		return rom.path.filename( name )
+	end
+	return name
+end
+local function expandPackages( names )
+	local out, seen = {}, {}
+	for _, name in ipairs( names ) do
+		name = packageName( name )
+		for _, each in ipairs( S.packageOverrides[name] or { name } ) do
+			if not seen[each] then
+				seen[each] = true
+				table.insert( out, each )
+			end
+		end
+	end
+	return out
+end
+function S.installPackageHooks()
+	if S.baseLoadPackages ~= nil or LoadPackages == nil then
+		return
+	end
+	local base = LoadPackages
+	S.baseLoadPackages = base
+	LoadPackages = function( args )
+		if type( args ) ~= "table" or ( args.Name == nil and args.Names == nil ) then
+			return base( args )
+		end
+		local names = args.Names or { args.Name }
+		local expanded = expandPackages( names )
+		local changed = #expanded ~= #names
+		for i, name in ipairs( names ) do
+			changed = changed or expanded[i] ~= name
+		end
+		if not changed then
+			return base( args )
+		end
+		local copy = {}
+		for k, v in pairs( args ) do copy[k] = v end
+		copy.Name, copy.Names = nil, expanded
+		return base( copy )
+	end
+	if OnAnyLoad ~= nil then
+		OnAnyLoad{ function( triggerArgs )
+			local group = mapGroup( triggerArgs.name or "" )
+			local overrides = group and S.packageOverrides[group]
+			if overrides ~= nil then
+				local extra = {}
+				for _, name in ipairs( overrides ) do
+					if name ~= group then table.insert( extra, name ) end
+				end
+				S.log( "package overrides for", triggerArgs.name, group, #extra )
+				base({ Names = extra })
+			end
+		end }
+	end
+end
+
 function S.PostImport( name )
 	fire( S.postImport, name, "post" )
-	if name == "RoomLogic.lua" and not S.canEmit then
-		S.flushLog()
+	if name == "RoomLogic.lua" then
+		S.installPackageHooks()
+		if not S.canEmit then
+			S.flushLog()
+		end
 	end
 end
 
