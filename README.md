@@ -155,3 +155,13 @@ Plan after the probe:
 3. Skip the mod's in-game installer (`FirstTimeSetup.lua`); do its file copies offline as in stage 4.
 
 Applied 2026-11-27 22:38 (stage 4 reverted first; Profile3 had loaded into the Training Grounds, not the run checkpoint). Save backup: `../save-backups/hades2-20261127-223828-pre-stage5`.
+
+Result: probe (22:39). Hades II's Lua is plain **Lua 5.2**:
+- **Present:** the full `debug` library (`getupvalue` works), `load` with an env table (works), `loadfile`, `dofile`, the game's `Import`, `coroutine`, `string.dump`, `bit32`, `utf8`, `table.pack`/`table.unpack`, `rawlen`.
+- **Missing:** `io`, `os` (no `os.clock`), `require`, `package`, and the 5.1 functions `setfenv`, `getfenv`, `loadstring`, `unpack`, `module`.
+
+What this means:
+- ENVY runs as-is: it builds `setfenv`/`getfenv` from `debug` when they're missing, and its `import` is `loadfile(path, "t", env)`. Not yet tested: whether `loadfile` accepts an absolute path in-game.
+- No `io`: nothing in-game can read files except Lua code via `loadfile`/`Import`. SJSON's `decode_file`, Chalk's config file and the mod's `mod.DecodeSjsonFile` (reads Hades 1 sjson) need replacing. Generate the data offline as `.lua` files that return tables, and load those.
+- No `os`: the shim needs an `os` stand-in (`os.clock` is used for load timing in `main.lua`).
+- The shim is a small Hell2Modding-style plugin loader: per-plugin `_ENV` (`setmetatable({}, { __index = _G })` plus `_PLUGIN`, `rom`, `public`), `rom.mods[guid]` = that env, `main.lua` loaded with `loadfile(path, "t", env)`.
