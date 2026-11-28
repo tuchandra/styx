@@ -1,0 +1,11 @@
+{
+  Obstacles = [
+
+    {
+      Name = "ModsNikkelMHadesBiomesTartarusBatCluster"
+      InheritFrom = "TartarusBatCluster"
+      DisplayInEditor = false
+    }
+
+  ]
+}

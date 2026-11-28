@@ -146,3 +146,29 @@ Result (22:03): **success.**
 3. Package loading without the native override set: one MapGroup per map pattern (**first match wins**), plus the room's `LoadPackages` field for extras, loaded right after the map. Extras that must exist before map load could be a problem; none seen in this room.
 4. Hub-style rooms need `EntranceFunctionName = "EnterHubRoomPresentation"`. Real run rooms will instead need `RoomData` with an encounter, which is what the mod's converted Hades 1 room data provides.
 5. Still to solve: mod-only obstacles (`ModsNikkelMHadesBiomesTartarusBatCluster`), getting into a room as part of a run (RoomData, encounters, enemies, exits/doors), audio banks, the Lua mod loader + ModUtil/ENVY shim, and doing the mod's install steps offline.
+
+## Stage 3: a run room with enemies and an exit door (`A_Combat01`)
+
+Question: can a Hades 1 room work as a real run room in vanilla Mac Hades II, with an encounter, enemies, room clear, an unlocking exit door, and a transition into a vanilla room?
+
+Prep findings (vanilla Hades II Lua):
+- `UseEscapeDoor` (leaving the Training Grounds) calls `StartOver(args)`, which passes `args.StartingRoomName` to `StartNewRun` as `RoomName`. Wrapping `StartOver` is enough to start a run in any `RoomData` room.
+- `SetupRunData` runs again at every `StartNewRun`. It resolves `InheritFrom` for all `RoomData`/`EncounterData` and sets `RoomSetName` for everything in `RoomSetData`. So a room added at the tail of `RoomLogic.lua` can inherit from `BaseF_Combat`.
+- Hades II already defines `TartarusDoor03b` (the Hades 1 Tartarus door in the map) as an `ExitDoor`. Its `SetupEvents` add it to the `ExitDoors` group, which `StartRoom` and `DoUnlockRoomExits` use. No door work needed.
+- Run rooms have no room-level `LoadPackages`. Encounters do: `StartRoom` → `LoadSpawnPackages(encounter)` loads `encounterData.LoadPackages` right after the map, the same timing as stage 2's hub `LoadPackages`.
+- `ChooseNextRoomData` takes `LinkedRoom` as-is, with no eligibility check.
+- `ModsNikkelMHadesBiomesTartarusBatCluster` inherits Hades II's `TartarusBatCluster` (invisible FX). The mod also swaps its graphic to a mod-defined animation; not needed here.
+
+`./stage3.sh apply` (refuses if the game is running or stage 1/2 is applied):
+- Same files as stage 2: 5 mod packages, `A_Combat01.thing_bin` + `.map_text`, and the `A_*` → Tartarus MapGroup.
+- Adds `Content/Game/Obstacles/ZZMacPortSpikeStage3.sjson`, which defines `ModsNikkelMHadesBiomesTartarusBatCluster`.
+- Appends `stage3/spike.lua` to `Content/Scripts/RoomLogic.lua`:
+  - `EncounterData.MacPortSpikeTartarusEncounter`: inherits `GeneratedF` (Erebus enemies), and `LoadPackages` loads the 4 extra mod packages.
+  - `RoomSetData.F.A_Combat01`: inherits `BaseF_Combat`, uses that encounter, `LinkedRoom = "F_Combat01"`. It is not added to `RoomSets.F`, so vanilla runs never pick it.
+  - Wraps `StartOver`: runs without a bounty or explicit starting room start in `A_Combat01`.
+  - Logs encounter/reward on load, enemy and door counts after 4s, and the room entered after leaving.
+- `./stage3.sh revert` undoes everything, like stage 2.
+
+Save risk: `StartOver` writes a run checkpoint pointing at `A_Combat01`. Don't revert while that run is in progress. Either finish the test by going through the door into `F_Combat01` (the checkpoint then points at a vanilla room) or dying, or restore the pre-stage3 save backup after reverting.
+
+Test: load the test profile, walk out of the Training Grounds into a run, clear the room, pick up the reward, take the door.
