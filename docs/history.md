@@ -46,4 +46,5 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - A bisect with `MPS_SKIP_BANKS` didn't reproduce the crash, because the pool ran out at a slightly different point each run.
   - Fixed with `/AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0`, as Hell2Modding does: 0 FMOD errors since.
 - **Play-test 4.** No freezes; voices play, but there's no music. The mod names tracks by FMOD GUID, and the engine asks FMOD for `event:{guid}`, which fails silently. Fixed with a dyld interpose of `getEvent` that strips `event:`, as Hell2Modding does.
+- **Clean-room check (14:52).** The documented steps from scratch: `revert` (0.4 s); `build` (3 min 27 s, check pass valid, Lua peak 183 MB); `apply` with full English text by default (0.8 s); `./play.sh` reached the menu in 5.7 s with 275,209 strings and all three pools at 0.
 - **Play-test 5.** Tartarus music, the shop theme and the Megaera boss music play. The fight is smooth, and death → Crossroads works.

@@ -46,7 +46,7 @@ How we got here: [docs/history.md](docs/history.md).
 **Steps.** Quit the game first.
 
 ```
-./stage7.sh build     # offline, ~3 min; changes nothing in the game
+./stage7.sh build     # offline, ~3.5 min; changes nothing in the game
 ./stage7.sh apply     # backs up saves, then installs into the game's Content folder
 ./play.sh             # builds the probe dylib on first use
 ```

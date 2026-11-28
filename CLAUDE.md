@@ -26,6 +26,7 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 - Rebuild the probe only with `tools/build_probe.sh` (never overwrite the loaded dylib in place).
 - Profile loads: when the user allows it, Claude may click PLAY → Profile3 (`tools/click.c`; README Pitfalls, "Driving the game"). Only when the user isn't using the computer: screenshot first (`screencapture -x`), and ask if another app is in front.
 - A load test passes only when the engine logs `Launch took`. The Lua side can finish while the engine hangs afterwards.
+- In this shell `ls` is `eza`, where `-t` takes an argument: use `command ls -t` to sort by time.
 - For a hang, run `sample "Hades II" 2` to see where it's stuck. `lldb` can't attach to the game.
 
 ## Rules
