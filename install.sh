@@ -15,38 +15,29 @@ SAVES="$HOME/Library/Application Support/Supergiant Games/Hades II"
 STATE="$HERE/install/state"
 BUILD="$HERE/install/build"
 LOG="$SAVES/Hades II.log"
-LUA="$HOME/.local/lua52/bin/lua"
-DEPS="$HERE/../thunderstore-deps"
-MOD="$HERE/../Hades-II-HadesBiomes"
-LPEG="$HERE/../LuLPeg/lulpeg.lua"
+# Pinned versions and the neighbouring folders: deps.sh (LUA, THUNDERSTORE_PACKAGES, dep_dir, DEPS_PARENT).
+source "$HERE/deps.sh"
+MOD="$DEPS_PARENT/Hades-II-HadesBiomes"
+LPEG="$DEPS_PARENT/LuLPeg/lulpeg.lua"
 # Native LPeg for the offline install and runtime passes, if built (README "Install from scratch"); much faster than
 # LuLPeg. ZJ_LPEG_SO= (empty) forces LuLPeg. The game always uses LuLPeg.
-LPEG_SO="${ZJ_LPEG_SO-$HERE/../lpeg-1.0.2/lpeg.so}"
+LPEG_SO="${ZJ_LPEG_SO-$DEPS_PARENT/lpeg-1.0.2/lpeg.so}"
 [[ -n "$LPEG_SO" && -f "$LPEG_SO" ]] || LPEG_SO=""
 MODLOADER_DIR="$CONTENT/Scripts/Modloader"
 # Written by the launcher app (launcher/): start region and mod settings. Outside Content, so it can change any time.
 SETTINGS="$HOME/Library/Application Support/ZagreusJourneyMac/settings.lua"
-# Latest Thunderstore versions (a mod manager installs the newest, not the listed minimum; docs/history.md, stage 7).
-PLUGINS=(
-  "$DEPS/LuaENVY-ENVY-1.2.1"
-  "$DEPS/SGG_Modding-ENVY-1.2.1"
-  "$DEPS/SGG_Modding-SJSON-1.0.3"
-  "$DEPS/SGG_Modding-Chalk-2.1.2"
-  "$DEPS/SGG_Modding-ReLoad-1.0.3"
-  "$DEPS/SGG_Modding-DemonDaemon-1.1.1"
-  "$DEPS/SGG_Modding-ModUtil-4.0.1"
-  "$DEPS/zannc-GodsAPI-2.1.5"
-  "$DEPS/zannc-KeepsakeExtender-2.0.4"
-  "$DEPS/zannc-SharedKeepsakePort-1.5.0"
-  "$DEPS/NikkelM-Cosmetics_API-3.0.2"
-  "$DEPS/NikkelM-Music_Maker_API-1.1.0"
-  "$DEPS/NikkelM-Hades_OST_for_the_Music_Maker-1.5.4"
-  "$MOD"
-)
+# The plugins the modloader loads: the Thunderstore packages in deps.sh, then the mod.
+PLUGINS=()
+for entry in "${THUNDERSTORE_PACKAGES[@]}"; do
+  read -r ns name version _ <<< "$entry"
+  PLUGINS+=("$THUNDERSTORE_DIR/$ns-$name-$version")
+done
+PLUGINS+=("$MOD")
+OST_DIR="$(dep_dir NikkelM Hades_OST_for_the_Music_Maker)"
 LOVELY=(
   "$MOD"/src/lovely/*.toml
-  "$DEPS"/NikkelM-Cosmetics_API-3.0.2/plugins/lovely/*.toml
-  "$DEPS"/zannc-KeepsakeExtender-2.0.4/plugins/lovely/*.toml
+  "$(dep_dir NikkelM Cosmetics_API)"/plugins/lovely/*.toml
+  "$(dep_dir zannc KeepsakeExtender)"/plugins/lovely/*.toml
 )
 # Languages to install the mod's text for (space-separated; empty for none). Other languages keep vanilla text.
 # The mod's text overflows the engine's string-intern table unless enginepatch enlarges it, so launch with
@@ -127,7 +118,8 @@ install_pass() {
 }
 
 build() {
-  [[ -d "$STATE" ]] && { echo "Stage 7 is applied; the offline passes read vanilla files. Revert first." >&2; exit 1; }
+  [[ -d "$STATE" ]] && { echo "The mod is applied; the offline passes read vanilla files. Revert first." >&2; exit 1; }
+  "$HERE/tools/check.sh" --quiet || { echo "Fix the above first (tools/check.sh shows everything)." >&2; exit 1; }
   rm -rf "$BUILD"
   mkdir -p "$BUILD"
   # What a Hell2Modding user sets in the mod manager: where Hades is, and run the first-time setup.
@@ -147,7 +139,7 @@ EOF
   (cd "$HERE" && uv run -q tools/add_voice_actors.py "$CONTENT/Game/Audio.sjson" "$BUILD/staging/placements.tsv" \
     "$BUILD/staging/Content/Game/Audio.sjson")
   printf 'replace\t%s\t%s\n' "$BUILD/staging/Content/Game/Audio.sjson" "Game/Audio.sjson" >> "$BUILD/staging/placements.tsv"
-  for bank in "$DEPS"/NikkelM-Hades_OST_for_the_Music_Maker-*/plugins_data/Audio/*.bank; do
+  for bank in "$OST_DIR"/plugins_data/Audio/*.bank; do
     printf 'add\t%s\t%s\n' "$bank" "Audio/Desktop/$(basename "$bank")" >> "$BUILD/staging/placements.tsv"
   done
   offline runtime "$BUILD/install-modloader"
