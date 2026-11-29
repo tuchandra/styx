@@ -17,7 +17,7 @@ How we got here: [docs/history.md](docs/history.md).
 **Fixed, waiting for a play test:**
 - **Flashes and outlines on Hades 1 characters and enemies** (enginepatch, 11-29). They're Bink-animated, and the Mac engine drew Bink objects with the plain video shader, so Hades 1 enemies had no white flash before an attack or when hit. Separately, the Mac `AddOutline` only outlines 3D models, so sprites and Bink enemies had no outline (the mod's yellow elite outline). Both shader paths were checked on the main menu (its background is a Bink movie); the outline requests haven't been seen in a fight yet.
 
-**Fixed and play-tested (11-29):** tethers (`rom.tethers`, enginepatch). The Bone Hydra's necks stay attached to their heads (fought with `startRoom` and `heroHealth`, Debug switches).
+**Fixed and play-tested (11-29):** tethers (`rom.tethers`, enginepatch), and the white flash on Hades 1 enemies (enginepatch). The Bone Hydra's necks stay attached to their heads (fought with `startRoom` and `heroHealth`, Debug switches).
 
 **Doesn't work yet:**
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
@@ -205,7 +205,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **Play-test flashes and outlines** (Status, "Fixed, waiting for a play test"). Still unseen for tethers: the crystals around crystal enemies (elastic tethers, a different solver path from the Hydra's chains). Flashes and outlines: in a run, Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
+1. **Play-test outlines** (flashes are confirmed) (Status, "Fixed, waiting for a play test"). Still unseen for tethers: the crystals around crystal enemies (elastic tethers, a different solver path from the Hydra's chains). Flashes and outlines: in a run, Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
 2. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
 3. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
 4. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
