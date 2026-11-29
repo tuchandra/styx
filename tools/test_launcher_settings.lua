@@ -2,11 +2,12 @@
 -- start-region redirect of StartNewRun. Loads modloader.lua alone (no plugins) from a scratch folder.
 --
 -- Usage: ~/.local/lua52/bin/lua tools/test_launcher_settings.lua SCRATCH_DIR
+-- Results go to io.stdout: the modloader replaces print.
 
 local dir = assert( arg[1], "usage: test_launcher_settings.lua SCRATCH_DIR" )
 local failures = 0
 local function check( what, ok )
-	print( ( ok and "ok   " or "FAIL " ) .. what )
+	io.stdout:write( ( ok and "ok   " or "FAIL " ) .. what .. "\n" )
 	if not ok then failures = failures + 1 end
 end
 local function write( path, text )
@@ -57,6 +58,25 @@ write( settings, [[return { startRegion = "Tartarus" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
 check( "setting re-read each run", seen.StartingBiome == "Tartarus" and seen.RunOverrides == nil )
 
+local debugFile = dir .. "/debug.lua"
+RoomData = { X_Boss01 = { RoomSetName = "Asphodel" }, A_Boss01 = { RoomSetName = "Tartarus" } }
+write( debugFile, [[return { startRoom = "X_Boss01" }]] )
+StartNewRun( nil, { StartingBiome = "Tartarus" } )
+check( "debug startRoom: room and its region", seen.RoomName == "X_Boss01" and seen.StartingBiome == "Asphodel"
+	and seen.RunOverrides.EnteredBiomes == 1 and seen.RunOverrides.BiomesReached.Tartarus )
+write( debugFile, [[return { startRoom = "A_Boss01" }]] )
+StartNewRun( nil, { StartingBiome = "Tartarus" } )
+check( "debug startRoom in Tartarus", seen.RoomName == "A_Boss01" and seen.StartingBiome == "Tartarus"
+	and seen.RunOverrides.EnteredBiomes == 0 )
+write( debugFile, [[return { startRoom = "NoSuchRoom" }]] )
+StartNewRun( nil, { StartingBiome = "Tartarus" } )
+check( "debug startRoom unknown: ignored", seen.RoomName == nil and seen.RunOverrides == nil )
+write( debugFile, [[return { startRoom = "X_Boss01" }]] )
+StartNewRun( nil, { StartingBiome = "Tartarus", ActiveBounty = "X" } )
+check( "debug startRoom leaves bounties alone", seen.RoomName == nil and seen.StartingBiome == "Tartarus" )
+os.remove( debugFile )
+RoomData = nil
+
 write( settings, [[return { startRegion = ]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
 check( "broken settings file ignored", seen.StartingBiome == "Tartarus" )
@@ -68,5 +88,5 @@ StartNewRun = vanillaStartNewRun
 S.wrapStartNewRun()
 check( "wrapped again after RunLogic.lua reruns", StartNewRun == S.startNewRunWrapper )
 
-print( failures == 0 and "all passed" or ( failures .. " failed" ) )
+io.stdout:write( ( failures == 0 and "all passed" or ( failures .. " failed" ) ) .. "\n" )
 os.exit( failures == 0 and 0 or 1 )
