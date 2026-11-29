@@ -163,6 +163,19 @@ The build's values (all defaults) are in `Content/Scripts/Modloader/config_value
 - **`startRegion`** is read at every run start. The modloader wraps `StartNewRun`: when the mod's Crossroads door starts a run (`StartingBiome = "Tartarus"`, no room name or bounty), it switches `StartingBiome` and marks the earlier regions as reached (`EnteredBiomes`, `BiomesReached`). This is how the mod's own debug region trials do it (`BountyData.lua`, `…BasePackageBountyBiome*`). The run starts with no boons. Vanilla runs, bounties and the fresh-file run aren't touched.
 - Offline check: `~/.local/lua52/bin/lua tools/test_launcher_settings.lua <scratch dir>`.
 
+## Debug switches
+
+For reproducing on purpose what normal play shows only now and then. Create `~/Library/Application Support/ZagreusJourneyMac/debug.lua` (next to the launcher's `settings.lua`; outside `Content`, so no game file changes):
+
+```lua
+return { outlineEnemies = true, flashEnemies = true }
+```
+
+- `outlineEnemies`: every enemy gets a magenta outline when it spawns (`AddOutline`).
+- `flashEnemies`: every enemy flashes white every 2 seconds (`Flash`).
+
+The modloader reads the file at each enemy spawn, so a change applies from the next room. Delete the file to turn them off. The first use of each switch per enemy type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws. Compare Hades 1 enemies with Hades II ones (a vanilla run) to see whether outlines and flashes draw (README Next steps 1).
+
 ## Next steps
 
 1. **Audit findings to settle (2026-11-29; history, "Audit").** From reading Hell2Modding against the Mac binary:

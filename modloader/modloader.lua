@@ -658,6 +658,57 @@ function S.wrapStartNewRun()
 	StartNewRun = S.startNewRunWrapper
 end
 
+-- Debug switches for reproducing rendering differences on purpose (README "Debug switches"). Off unless the file
+-- debug.lua exists next to the launcher's settings.lua:
+--   return { outlineEnemies = true, flashEnemies = true }
+-- Read at each enemy setup, so a change applies from the next room.
+function S.readDebug()
+	if ModloaderSettings == nil then
+		return {}
+	end
+	local chunk = loadfile( string.gsub( ModloaderSettings, "[^/]+$", "debug.lua" ), "t", {} )
+	if chunk == nil then
+		return {}
+	end
+	local ok, debug = pcall( chunk )
+	return ok and type( debug ) == "table" and debug or {}
+end
+S.debugLogged = {}
+local function debugLogOnce( what, name )
+	local key = what .. " " .. tostring( name )
+	if not S.debugLogged[key] then
+		S.debugLogged[key] = true
+		S.log( "debug switch:", key )
+	end
+end
+function S.wrapSetupUnit()
+	if SetupUnit == nil or SetupUnit == S.setupUnitWrapper then
+		return
+	end
+	local base = SetupUnit
+	S.setupUnitWrapper = function( unit, ... )
+		local results = table.pack( base( unit, ... ) )
+		local debug = S.readDebug()
+		if type( unit ) == "table" and unit.ObjectId ~= nil and CurrentRun ~= nil and unit ~= CurrentRun.Hero then
+			if debug.outlineEnemies then
+				AddOutline({ Id = unit.ObjectId, R = 255, G = 0, B = 255, Opacity = 0.9, Thickness = 3, Threshold = 0.6 })
+				debugLogOnce( "outline", unit.Name )
+			end
+			if debug.flashEnemies then
+				debugLogOnce( "flash", unit.Name )
+				thread( function()
+					while not unit.IsDead and S.readDebug().flashEnemies do
+						Flash({ Id = unit.ObjectId, Speed = 2, MinFraction = 0, MaxFraction = 0.9, Color = Color.White, Duration = 0.5 })
+						wait( 2 )
+					end
+				end )
+			end
+		end
+		return table.unpack( results, 1, results.n )
+	end
+	SetupUnit = S.setupUnitWrapper
+end
+
 function S.PostImport( name )
 	if name == "RoomLogic.lua" then
 		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (docs/history.md, stage 7: memory cap).
@@ -677,6 +728,7 @@ function S.PostImport( name )
 	if name == "RoomLogic.lua" then
 		S.installPackageHooks()
 		S.wrapStartNewRun()
+		S.wrapSetupUnit()
 		if not S.canEmit then
 			S.flushLog()
 		end
