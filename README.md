@@ -202,7 +202,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **See an elite's yellow outline in a normal run** (the outline path is confirmed with the debug switch; elites use the same `AddOutline` call) . Still unseen for tethers: the crystals around crystal enemies (elastic tethers, a different solver path from the Hydra's chains). Flashes and outlines: in a run, Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
+1. **In a normal run, check the two unseen cases:** an elite enemy's yellow outline (elites are the armoured variants, with a yellow armour bar; the outline path itself is confirmed with `outlineEnemies`), and the crystals around crystal enemies in Asphodel (elastic tethers, a different solver path from the Hydra's chains; the log shows `tethers.add(…, elasticity N…)`).
 2. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
 3. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
 4. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
