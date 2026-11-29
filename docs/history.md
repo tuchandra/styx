@@ -98,3 +98,10 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **Debug tools** (README, Debug switches): `debug.lua` next to the launcher settings outlines and flashes every unit, or explains why a Cauldron item is hidden; `ZJ_PROBE` inspects the loaded game data offline.
 - **Bink flashes confirmed missing** with the debug switches, in Styx. The urns (sprites) and the raven (Hades II) flash, but Cerberus (Bink-animated) neither flashes nor outlines. This matches the audit's `bink_rendering` finding: Hades 1 enemies lose the pre-attack and hit flashes.
 - **Sound banks stay loaded:** the banks loaded through `rom.audio.load_bank` were never unloaded across ~40 map loads, so the audit's bank-lifetime concern is settled.
+
+## Flashes and outlines (11-29)
+
+- **Bink flashes.** `DoDraw` sends anything with a movie through its Bink case (YUVA), whatever its `mShader`. The Mac build ships YRB flasher effects that take the Bink planes; enginepatch swaps them in from a `CmdRecord_CalculateCamera` hook that only acts when called from the Bink case. Checked with `ENGINEPATCH_BINK_TEST=flash:ff000080`: the menu's Bink background tinted half red, with its alpha intact.
+- **Bink outlines.** Windows remaps the R8 planes' alpha; the Mac build instead ships an `OutlineBink` shader (reads red) with no effect slot. Loading it into `EditorOutline`'s slot by changing the slot's name in the shader table first crashed the launch: renaming the file mapping alone left the slot empty, because the loader goes slot by slot, not file by file. Checked with `ENGINEPATCH_BINK_TEST=outline`: the menu movie's edges drew as outlines.
+- **2D outlines.** Mac `AddOutline` only sets the colour that 3D models draw, so the Bink fix alone would never be reached: Hades 1's elite enemies (yellow outline) had none. Ported `sprite_outline`: requests are queued for non-3D things; removal marks them expired for `World::Update`. The originals' `Ids` loop rereads `Ids[1]` forever, a vanilla bug the game never hits.
+- **Status:** Profile3 loads into the Crossroads with both hooks; a fight hasn't been seen yet (README Next steps 1).

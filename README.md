@@ -14,8 +14,10 @@ How we got here: [docs/history.md](docs/history.md).
 - all English text, including the full dialogue;
 - the Hades 1 keepsakes (SharedKeepsakePort): names, descriptions and icons.
 
+**Fixed, waiting for a play test:**
+- **Flashes and outlines on Hades 1 characters and enemies** (enginepatch, 11-29). They're Bink-animated, and the Mac engine drew Bink objects with the plain video shader, so Hades 1 enemies had no white flash before an attack or when hit. Separately, the Mac `AddOutline` only outlines 3D models, so sprites and Bink enemies had no outline (the mod's yellow elite outline). Both shader paths were checked on the main menu (its background is a Bink movie); the outline requests haven't been seen in a fight yet.
+
 **Doesn't work yet:**
-- **Flashes and outlines on Hades 1 characters and enemies.** They're Bink-animated, and the Mac engine draws Bink objects with the plain video shader. So Hades 1 enemies have no white flash before an attack or when hit, and no elite outline. Hades II characters and Hades 1 sprites (urns) are fine.
 - **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
@@ -126,7 +128,8 @@ Three pieces stand in for Hell2Modding.
      - it fixes FMOD lookups by GUID;
      - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it;
      - it applies the mod's package override lists in the engine's `LoadPackage`, as Hell2Modding does;
-     - it guards `Obstacle::IsObscuring` against obstacles with no animation, as Hell2Modding does.
+     - it guards `Obstacle::IsObscuring` against obstacles with no animation, as Hell2Modding does;
+     - it draws flashes and outlines on Bink-animated things, and queues outlines for sprites and Bink things, as Hell2Modding's `bink_rendering` and `sprite_outline` do.
    - **Engine options**: `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0` remove the fixed Lua and FMOD memory pools, as Hell2Modding does.
 
 ### Hell2Modding features and their Mac equivalents
@@ -150,8 +153,8 @@ Three pieces stand in for Hell2Modding.
 | (Windows doesn't crash here) | enginepatch patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Works |
 | `print` replaced for the whole Lua state | The modloader sets `_G.print`, logged as `ModloaderLog_print_…` | Works |
 | `rom.tethers.add` | None; logged and skipped | **Missing** |
-| Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | None | **Missing** |
-| 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | None; Mac only outlines 3D models | **Missing** (unconfirmed on sprites) |
+| Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | enginepatch: the engine's YRB flasher effects, and its unused `OutlineBink` shader in the editor-only outline slot (Engine facts) | Checked on the main menu; play test pending |
+| 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Loads; play test pending |
 | Thread frame allocator 200 KB → 20 MB | None | Not ported; no overflow seen |
 | `sStringsBuffer` / `sTempStringsBuffer` 8× | None | Not needed for English (3.7 of 7.3 MB) |
 | ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Not yet tested in-game |
@@ -184,6 +187,11 @@ return { outlineEnemies = true, flashEnemies = true }
 
 The modloader reads the file at each unit spawn and each Cauldron opening, so edits apply while the game runs. Delete the file to turn everything off. The first use of each switch per unit type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws.
 
+**enginepatch switches** (environment variables for `./play.sh` or `tools/launch.sh`):
+- `ENGINEPATCH_BINK_TEST=flash:RRGGBBAA` or `outline`: draws every plain Bink draw as a flash in that colour, or as an outline (of the luma plane). The main menu's background is a Bink movie, so this checks both shader paths without playing.
+- `ENGINEPATCH_NO_BINK=1`, `ENGINEPATCH_NO_SPRITE_OUTLINE=1`: leave out those fixes, to compare.
+- The enginepatch log notes the first Bink draw with each `mShader` value (`bink draw: first with mShader 5` is a flash, 2 an outline) and the first few 2D outline requests.
+
 **Inspecting the loaded game data offline:** `ZJ_PROBE=<file.lua>` runs a Lua snippet after the check pass loads the game and all plugins (it gets `print` as its argument). While the mod is installed, the game scripts carry our hook lines, so point `ZJ_SCRIPTS` at a folder of the originals (links to `Content/Scripts/*.lua`, overridden by `install/state/orig/Scripts/*.lua`):
 
 ```
@@ -192,15 +200,14 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **Flashes and outlines on Bink-animated things** (Status, "Doesn't work yet"). Port Hell2Modding's `bink_rendering.cpp` into enginepatch: Mac `DrawManager::DoDraw` forces the Bink shader whenever a drawable has a movie and ignores its `mShader`. Whether the Metal flash/outline shader can sample the Bink planes is unverified. Check with the debug switches: Cerberus in Styx should flash and outline.
-2. **2D outlines** (`sprite_outline.cpp`). Hell2Modding replaces `AddOutline`/`RemoveOutline` so sprites get outlines; Mac vanilla stores the colour but only draws it for 3D models. First check with `outlineEnemies` whether a Hades 1 sprite (an urn) gets an outline.
-3. **Thread frame allocator.** Hell2Modding raises it from 200 KB to 20 MB. Watch `Hades II.log` for `ThreadBumpAllocator out of memory` in crowded rooms; port the two-immediate patch if it shows.
-4. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
-5. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
-6. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
-7. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
-8. **Publish** (see below).
-9. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+1. **Play-test flashes and outlines** (Status, "Fixed, waiting for a play test"). In a run: Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
+2. **Thread frame allocator.** Hell2Modding raises it from 200 KB to 20 MB. Watch `Hades II.log` for `ThreadBumpAllocator out of memory` in crowded rooms; port the two-immediate patch if it shows.
+3. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
+4. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
+5. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
+6. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
+7. **Publish** (see below).
+8. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -262,10 +269,17 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 **Hell2Modding's engine hooks** (`../Hell2Modding` `a800697`, each checked against the Mac binary on 2026-11-29):
 - **Ported to enginepatch:** the string-intern table; FMOD `getEvent` (we match the `event:` prefix, Hell2Modding uses `strstr`); `LoadPackage` override lists; `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, 0x110). Hell2Modding leaves the argument's own `pAnim` unchecked too.
 - **Covered another way:** sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`), by files placed in `Content`. Hell2Modding redirects plugin files by file name for `.pkg`, `.pkg_manifest`, `.gpk`, `.map_text`, `.thing_bin`, `.fsb`, `.bik` and `.bik_atlas`; placing them covers a superset. Memory pools, by engine options.
-- **Missing, needed:** `bink_rendering` and `sprite_outline` (Next steps 1–2).
-- **Missing, not needed yet:** the thread frame allocator (Next steps 3); `sStringsBuffer` (Next steps 7); zh-TW line-break hooks.
+- **Ported differently:** `bink_rendering` and `sprite_outline` (see "Rendering" below).
+- **Missing, not needed yet:** the thread frame allocator (Next steps 2); `sStringsBuffer` (Next steps 6); zh-TW line-break hooks.
 - **Not needed for this mod:** Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`), which serialise Hell2Modding's cross-thread Lua callbacks; ImGui and input; 3D model remap (`DoDraw3D`) and vertex/index pool sizes (the mod ships no `.gpk`); hot-reload guards; analytics, freeze-detector and crash-reporter suppression; `IsContentFolderModified` (not in the Mac binary).
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Its 128-slot visited set has the same kind of limit: a node visited after the 128th with an attached child would loop forever. Flat trees of up to 880 nodes are fine.
+
+**Rendering** (for `bink_rendering` and `sprite_outline`):
+- **Effects** (`EShaderEffectType`, 40 slots) are loaded by `DrawManager::Load` from `Shaders/Metal/bin/<Name>.shader`, one per slot, named by a table of `"ShaderEffectType::<Name>"` strings; `getShaderEffectFromName` maps each name back to its slot. Shader files with no slot (`OutlineBink`, `Sprite`, …) are never loaded.
+- **`DoDraw`** picks the effect from the drawable's `mShader` (+0x98), except that anything with a movie (`pMovie`, +0x120) takes the Bink case: the YUVA effect, with the movie's last two planes bound to `Texture3`/`Texture4`. The Mac build ships YRB variants of the flasher effects (`MultiplyAndLerpYRB`, `AddColorMultiplyAndLerpYRB`, same planes plus `LerpColor`), which enginepatch swaps in.
+- **Outlines:** Windows makes the R8 Bink planes read red as alpha so the plain outline shader works. The Mac build ships `OutlineBink.frag`, the outline shader reading red, but no slot loads it. enginepatch loads it into `EditorOutline`'s slot, which `DoDraw` uses only when `ConfigOptions::EditingMode` is set (the level editor).
+- **`OutlineSystem`** (World +0x50) is vanilla and works: `World::Update` moves requests into overlays or an inline map and expires them. Only the script actions don't feed it: Mac `AddOutline`/`RemoveOutline` just set the outline colour (Thing +0x1cc), which only 3D models draw. Their `Ids` loop also rereads `Ids[1]` forever; the game only passes `Id`.
+- **`OutlineSystem::Add`** exists on Mac but is specialised for its one caller (duration 0), so enginepatch builds requests itself, like Hell2Modding.
 
 **Settled (audit of 2026-11-29; not issues):**
 - **Sound bank lifetime.** `rom.audio.load_bank` goes through `LoadPackages` (group 1, which map changes unload), where Hell2Modding uses the Base group. In play, the banks stayed loaded across ~40 map loads.
