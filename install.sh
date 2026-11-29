@@ -39,10 +39,12 @@ LOVELY=(
   "$(dep_dir NikkelM Cosmetics_API)"/plugins/lovely/*.toml
   "$(dep_dir zannc KeepsakeExtender)"/plugins/lovely/*.toml
 )
-# Languages to install the mod's text for (space-separated; empty for none). Other languages keep vanilla text.
-# The mod's text overflows the engine's string-intern table unless enginepatch enlarges it, so launch with
-# ./play.sh (README "Pitfalls"). Only English has been tested with enginepatch.
-read -ra TEXT_LANGS <<< "${ZJ_TEXT_LANGS-en}"
+# Languages to install the mod's text for (space-separated; empty for none; default: all 15). Other languages keep
+# vanilla text. The mod's text overflows the engine's string-intern table, and Russian nearly fills its text buffer,
+# unless enginepatch enlarges them, so launch with ./play.sh (README "Pitfalls"). Each language reached the main menu
+# with enginepatch (2026-11-29).
+ALL_TEXT_LANGS="en de el es fr it ja ko pl pt-BR ru tr uk zh-CN zh-TW"
+read -ra TEXT_LANGS <<< "${ZJ_TEXT_LANGS-$ALL_TEXT_LANGS}"
 # ZJ_TEXT_EXCLUDE: a grep -E regex of text placements to leave out (default: none). Without enginepatch, the most
 # English that fits is '/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
 # (no dialogue, codex or help text), and even then a profile load hangs.
@@ -187,7 +189,7 @@ apply() {
     grep -F $'\tGame/Text/'"$lang/" "$BUILD/staging/placements.tsv" \
       | grep -vE "${ZJ_TEXT_EXCLUDE:-^$}" >> "$STATE/placements.tsv" || true
   done
-  echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${ZJ_TEXT_LANGS-en})"
+  echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${ZJ_TEXT_LANGS-all})"
   (cd "$HERE" && uv run -q tools/place_files.py apply "$STATE/placements.tsv" "$CONTENT" "$STATE/placed")
   cp -Rp "$BUILD/Modloader" "$MODLOADER_DIR"
   (cd "$HERE" && uv run -q tools/apply_lovely.py "$CONTENT/Scripts" "${LOVELY[@]}")
