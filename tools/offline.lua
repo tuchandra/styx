@@ -20,7 +20,7 @@ assert( mode == "install" or mode == "runtime" or mode == "check",
 	"usage: offline.lua install|runtime|check ROOT BUILD STAGING H1_RESOURCES" )
 assert( ROOT and BUILD and STAGING and H1, "missing arguments" )
 
-local realIo, realOs, realLoadfile = io, os, loadfile
+local realIo, realOs, realLoadfile, realPrint = io, os, loadfile, print
 local CONTENT = ROOT:match( "^(.*)/Scripts/[^/]+$" )
 local H1_CONTENT = H1 .. "/Content"
 local started = realOs.clock()
@@ -162,7 +162,7 @@ end
 loadfile = mappedLoadfile
 function dofile( path ) return assert( mappedLoadfile( path ) )() end
 
-ModloaderEmit = function( msg ) print( "modloader | " .. msg ) end
+ModloaderEmit = function( msg ) realPrint( "modloader | " .. msg ) end
 
 -- The game's own Lua runs for real (Main.lua, RoomLogic.lua and everything they Import), so plugins see the real
 -- game data. Engine natives are stubbed: every capitalised name the scripts call but never define.
@@ -231,7 +231,7 @@ ModloaderRoot = ROOT
 assert( mappedLoadfile( ROOT .. "/modloader.lua" ) )()
 if nativeLpeg ~= nil then
 	Modloader.preload.lpeg = function() return nativeLpeg end
-	print( "native LPeg " .. tostring( nativeLpeg.version() ) .. " from " .. lpegSo )
+	realPrint( "native LPeg " .. tostring( nativeLpeg.version() ) .. " from " .. lpegSo )
 end
 local S = Modloader
 local rom = S.rom
@@ -518,7 +518,7 @@ if mode == "install" then
 	}
 	writeAll( STAGING .. "/manifest.lua", "return " .. serialize( manifest ) .. "\n" )
 	writeAll( STAGING .. "/config_values.lua", "return " .. serialize( S.configSnapshot() ) .. "\n" )
-	print( string.format( "install pass: %d hooked files, %d copies, %d failures, %.0fs", #outputs,
+	realPrint( string.format( "install pass: %d hooked files, %d copies, %d failures, %.0fs", #outputs,
 		( function() local n = 0 for _ in pairs( links ) do n = n + 1 end return n end )(), S.failures,
 		realOs.clock() - started ) )
 elseif mode == "check" then
@@ -582,7 +582,7 @@ elseif mode == "check" then
 	S.log( string.format( "keepsake/trait assets: %d traits checked (%d in the keepsake rack), %d missing", ( function()
 		local n = 0 for _ in pairs( checked ) do n = n + 1 end return n end )(), #rack, #missing ) )
 	local zj = rom.mods["NikkelM-Zagreus_Journey"]
-	print( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %s, %.0fs", S.failures,
+	realPrint( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %s, %.0fs", S.failures,
 		tostring( zj and zj.IsValidInstallation ), memoryReport(), realOs.clock() - started ) )
 	if not ( zj and zj.IsValidInstallation ) then S.failures = S.failures + 1 end
 else
@@ -677,7 +677,7 @@ else
 	end
 	table.sort( exists )
 	writeAll( STAGING .. "/exists.txt", table.concat( exists, "\n" ) .. "\n" )
-	print( string.format( "runtime pass: %d files read, %d sjson decodes saved, %d existing files, %d failures, %.0fs",
+	realPrint( string.format( "runtime pass: %d files read, %d sjson decodes saved, %d existing files, %d failures, %.0fs",
 		#readOrder, decodedCount, #exists, S.failures, realOs.clock() - started ) )
 end
 
@@ -697,6 +697,6 @@ do
 		end
 	end
 	S.failures = S.failures + unexplained
-	print( string.format( "%s pass: %d skips, %d unexplained", mode, #S.skipOrder, unexplained ) )
+	realPrint( string.format( "%s pass: %d skips, %d unexplained", mode, #S.skipOrder, unexplained ) )
 end
 if S.failures > 0 then realOs.exit( 1 ) end

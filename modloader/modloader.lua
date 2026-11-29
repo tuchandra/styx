@@ -108,6 +108,10 @@ end
 local fileMethods = {}
 fileMethods.__index = fileMethods
 function fileMethods:read( format )
+	if self.unrecorded ~= nil then
+		-- Opening only to check a file exists is fine (the mod checks its ~1,700 files that way); reading isn't.
+		S.skip( "vfs read of an unrecorded file, gave empty text", self.unrecorded )
+	end
 	format = format or "*l"
 	format = string.gsub( format, "^%*", "" )
 	-- Like real Lua, "*a" returns "" at end of file; the other formats return nil.
@@ -144,9 +148,11 @@ function S.io.open( path, mode )
 	end
 	local text = readVirtual( path )
 	if text == nil and S.exists[normalize( path )] then
-		text = ""
+		-- Installed, but the build didn't record its content (the runtime pass only sees the main-menu load).
+		return setmetatable( { text = "", pos = 1, unrecorded = path }, fileMethods )
 	end
 	if text == nil then
+		S.skip( "vfs miss", path )
 		return nil, path .. ": No such file or directory (Modloader vfs)"
 	end
 	return setmetatable( { text = text, pos = 1 }, fileMethods )
@@ -255,7 +261,11 @@ end
 rom.path.create_directory = stub( "rom.path.create_directory", true )
 function rom.path.exists( path )
 	path = normalize( path )
-	return S.vfs[path] ~= nil or S.exists[path] ~= nil or loadfile( path ) ~= nil
+	local found = S.vfs[path] ~= nil or S.exists[path] ~= nil or loadfile( path ) ~= nil
+	if not found then
+		S.skip( "path not found", path )
+	end
+	return found
 end
 function rom.path.copy_file( src, dest )
 	S.skip( "stub", "rom.path.copy_file" )
@@ -464,8 +474,11 @@ pluginG.rom = rom
 pluginG.io = S.io
 pluginG.os = S.os
 pluginG.require = modloaderRequire
--- The game's print goes nowhere, and Zagreus' Journey prints its errors.
+-- The game's print goes nowhere, and Zagreus' Journey prints its errors (Scripts/Meta/Utils.lua:7). Hell2Modding
+-- replaces print for the whole Lua state (ReturnOfModdingBase log.cpp). Plugins that use ENVY's import_as_fallback(rom.game)
+-- look print up in the game's _G first, so pluginG alone isn't enough.
 pluginG.print = function( ... ) S.log( "print", ... ) end
+_G.print = pluginG.print
 pluginG._G = pluginG
 S.pluginG = pluginG
 

@@ -20,6 +20,8 @@ return {
 	{ match = "^stub rom%.path%.create_directory$",
 		reason = "Only before a file write, which is dropped (SJSON encode_file, SJSON main.lua:83) or a debug dump " ..
 			"(DemonDaemon main.lua:65). The offline passes create folders as they write." },
+	{ match = "^path not found .*/Hades/.*/Content/modimporter%.log%.txt$",
+		reason = "Zagreus' Journey checks for Hades 1 mods (src/Scripts/Meta/Utils.lua:565); absent when none are installed." },
 	-- Files placed another way
 	{ match = "^not placed in Content .*/plugins_data/NikkelM%-Hades_OST_for_the_Music_Maker/Audio/[^/]+%.bank$",
 		reason = "install.sh places the OST banks in Audio/Desktop; rom.audio.load_bank loads them by name." },
