@@ -129,6 +129,7 @@ Three pieces stand in for Hell2Modding.
      - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it;
      - it applies the mod's package override lists in the engine's `LoadPackage`, as Hell2Modding does;
      - it guards `Obstacle::IsObscuring` against obstacles with no animation, as Hell2Modding does;
+     - it raises each thread's frame allocator from 200 KB to 20 MB, as Hell2Modding does;
      - it draws flashes and outlines on Bink-animated things, and queues outlines for sprites and Bink things, as Hell2Modding's `bink_rendering` and `sprite_outline` do.
    - **Engine options**: `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0` remove the fixed Lua and FMOD memory pools, as Hell2Modding does.
 
@@ -155,7 +156,7 @@ Three pieces stand in for Hell2Modding.
 | `rom.tethers.add` | None; logged and skipped | **Missing** |
 | Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | enginepatch: the engine's YRB flasher effects, and its unused `OutlineBink` shader in the editor-only outline slot (Engine facts) | Checked on the main menu; play test pending |
 | 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Loads; play test pending |
-| Thread frame allocator 200 KB → 20 MB | None | Not ported; no overflow seen |
+| Thread frame allocator 200 KB → 20 MB | enginepatch, the same two constants in `ThreadBumpAllocator`'s constructor | Works (loads); no overflow was seen before either |
 | `sStringsBuffer` / `sTempStringsBuffer` 8× | None | Not needed for English (3.7 of 7.3 MB) |
 | ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Not yet tested in-game |
 
@@ -201,13 +202,12 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 ## Next steps
 
 1. **Play-test flashes and outlines** (Status, "Fixed, waiting for a play test"). In a run: Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
-2. **Thread frame allocator.** Hell2Modding raises it from 200 KB to 20 MB. Watch `Hades II.log` for `ThreadBumpAllocator out of memory` in crowded rooms; port the two-immediate patch if it shows.
-3. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
-4. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
-5. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
-6. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
-7. **Publish** (see below).
-8. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+2. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
+3. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
+4. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
+5. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
+6. **Publish** (see below).
+7. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -270,7 +270,8 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Ported to enginepatch:** the string-intern table; FMOD `getEvent` (we match the `event:` prefix, Hell2Modding uses `strstr`); `LoadPackage` override lists; `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, 0x110). Hell2Modding leaves the argument's own `pAnim` unchecked too.
 - **Covered another way:** sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`), by files placed in `Content`. Hell2Modding redirects plugin files by file name for `.pkg`, `.pkg_manifest`, `.gpk`, `.map_text`, `.thing_bin`, `.fsb`, `.bik` and `.bik_atlas`; placing them covers a superset. Memory pools, by engine options.
 - **Ported differently:** `bink_rendering` and `sprite_outline` (see "Rendering" below).
-- **Missing, not needed yet:** the thread frame allocator (Next steps 2); `sStringsBuffer` (Next steps 6); zh-TW line-break hooks.
+- **Ported:** the thread frame allocator size (the Mac constructor ignores its argument and loads 200 KB twice, for the allocation and the capacity; both become 20 MB).
+- **Missing, not needed yet:** `sStringsBuffer` (Next steps 5); zh-TW line-break hooks.
 - **Not needed for this mod:** Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`), which serialise Hell2Modding's cross-thread Lua callbacks; ImGui and input; 3D model remap (`DoDraw3D`) and vertex/index pool sizes (the mod ships no `.gpk`); hot-reload guards; analytics, freeze-detector and crash-reporter suppression; `IsContentFolderModified` (not in the Mac binary).
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Its 128-slot visited set has the same kind of limit: a node visited after the 128th with an attached child would loop forever. Flat trees of up to 880 nodes are fine.
 
