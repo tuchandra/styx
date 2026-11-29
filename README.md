@@ -179,13 +179,12 @@ The modloader reads the file at each enemy spawn, so a change applies from the n
 ## Next steps
 
 1. **Audit findings to settle (2026-11-29; history, "Audit").** From reading Hell2Modding against the Mac binary:
+   - **To reproduce outlines and flashes:** the [debug switches](#debug-switches).
    - **Outlines:** Hell2Modding's sprite outline hooks (`sprite_outline.cpp`) draw outlines on 2D things; Mac vanilla only outlines 3D models. Hades 1 elites may have no outline.
    - **Flashes on Bink-animated enemies** (`bink_rendering.cpp`): Mac `DrawManager::DoDraw` ignores the Flasher/Outline shader for Bink drawables. Hades 1 enemies may show no pre-attack or hit flash.
    - **`rom.audio.load_bank` bank lifetime:** the modloader loads banks through `LoadPackages` (group 1, unloaded on map change); Hell2Modding uses the Base group. OST / Music Maker tracks may go silent after a room change.
    - **Thread frame allocator:** Hell2Modding raises it from 200 KB to 20 MB; enginepatch doesn't. Look for `ThreadBumpAllocator out of memory` in `Hades II.log`.
    - **`sStringsBuffer`:** Hell2Modding enlarges it 8×; needed before other languages.
-   - **Zagreus' Journey's `print` errors** go to the game's print (ENVY's `import_as_fallback`), so they never reach the log. Set `_G.print` as Hell2Modding does.
-   - **Log vfs misses in game:** the runtime pass only sees the main-menu load.
 2. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
 3. **Test the launcher's options in the game.** The Play button works, and the modloader reads the settings file. Still to try: "Next run starts in: Asphodel", and Goddess Mode.
 4. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
