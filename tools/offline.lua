@@ -367,19 +367,38 @@ if mode == "install" then
 	S.configValues = overrides and overrides() or {}
 	loadGame()
 
-	local paths = {}
-	for path in pairs( S.sjsonHooks ) do table.insert( paths, path ) end
-	table.sort( paths, function( a, b )
+	-- Which files each hook applies to. Hell2Modding runs a hook on every sjson file the engine reads whose full path
+	-- contains the hook's path (check_path in Hell2Modding's data.cpp). So a relative path, e.g. from an uncalled
+	-- rom.paths.Content (see rom.path.combine), still matches Content/<path>. Candidates: every sjson file under
+	-- Content/Game, plus the absolute hook paths themselves.
+	local candidates, seen = {}, {}
+	local function addCandidate( path )
+		if not seen[path] then seen[path] = true table.insert( candidates, path ) end
+	end
+	local found = realIo.popen( "cd " .. quote( CONTENT ) .. " && find Game -name '*.sjson' -type f" )
+	for line in found:lines() do addCandidate( CONTENT .. "/" .. line ) end
+	found:close()
+	for _, entry in ipairs( S.sjsonHookOrder ) do
+		if string.sub( entry.path, 1, 1 ) == "/" then addCandidate( entry.path ) end
+	end
+	table.sort( candidates, function( a, b )
 		local ra, rb = hookRank( a ), hookRank( b )
 		if ra ~= rb then return ra < rb end
 		return a < b
 	end )
+	local matchedPath = {}
 	local outputs = {}
-	for _, path in ipairs( paths ) do
+	for _, path in ipairs( candidates ) do
+		local entries = {}
+		for _, entry in ipairs( S.sjsonHookOrder ) do
+			if entry.path == "" or string.find( path, entry.path, 1, true ) then
+				table.insert( entries, entry )
+				matchedPath[entry.path] = true
+			end
+		end
 		local real = readable( path )
-		if string.sub( path, 1, 1 ) ~= "/" then
-			-- Built from an uncalled rom.paths.Content (see rom.path.combine), so it never fires under Hell2Modding.
-			S.log( "skipped relative sjson hook", path )
+		if #entries == 0 then
+			-- not hooked
 		elseif real == nil or not fileExists( real ) then
 			S.log( "FAILED sjson hook target missing", path )
 			S.failures = S.failures + 1
@@ -387,8 +406,10 @@ if mode == "install" then
 			local content = readAll( real )
 			local t0 = realOs.clock()
 			local ok = true
-			for _, callback in ipairs( S.sjsonHooks[path] ) do
-				local good, result = xpcall( callback, debug.traceback, path, content )
+			local keys = {}
+			for _, entry in ipairs( entries ) do
+				keys[entry.path] = true
+				local good, result = xpcall( entry.callback, debug.traceback, entry.path, content )
 				if not good then
 					ok = false
 					S.log( "FAILED sjson hook", path, result )
@@ -401,14 +422,30 @@ if mode == "install" then
 				local stage = assert( staged( path ), "hooked file outside Content: " .. path )
 				writeAll( stage, content )
 				table.insert( outputs, path )
-				S.log( string.format( "hooked %s (%d callbacks, %.1fs)", under( path, CONTENT ),
-					#S.sjsonHooks[path], realOs.clock() - t0 ) )
+				local via = {}
+				for key in pairs( keys ) do
+					if key ~= path then table.insert( via, key ) end
+				end
+				table.sort( via )
+				S.log( string.format( "hooked %s (%d callbacks, %.1fs)%s", under( path, CONTENT ) or path, #entries,
+					realOs.clock() - t0, #via > 0 and ( " via " .. table.concat( via, ", " ) ) or "" ) )
 			end
 		end
 	end
+	-- A hook that matches no file is a hook that never fires: fail, so it gets looked at.
+	local hookPaths = {}
+	for _, entry in ipairs( S.sjsonHookOrder ) do hookPaths[entry.path] = true end
+	for path in pairs( hookPaths ) do
+		if not matchedPath[path] then
+			S.log( "FAILED sjson hook matches no file", path )
+			S.failures = S.failures + 1
+		end
+	end
 
-	-- Where each file goes in the game's Content folder. Hell2Modding serves plugins_data/<guid>/Content/X as Content/X
-	-- and plugins_data/<guid>/Hell2Modding-SJSON/X as Content/Game/X; on Mac the stage script links them there.
+	-- Where each file goes in the game's Content folder. Hell2Modding doesn't copy folders: it scans plugins_data and
+	-- redirects engine opens by file name for .pkg, .pkg_manifest, .gpk, .map_text, .thing_bin, .fsb, .bik and
+	-- .bik_atlas (main.cpp, ~3330-3400), and registers Hell2Modding-SJSON/X as Game/X. Placing plugins_data/<guid>/Content/X
+	-- at Content/X covers a superset of that (every registered file's name is its basename; audit 2026-11-29).
 	local placements, unplaced = {}, {}
 	local function place( kind, src, rel )
 		local old = placements[rel]
@@ -464,7 +501,7 @@ if mode == "install" then
 	end
 	writeAll( STAGING .. "/placements.tsv", table.concat( lines, "\n" ) .. "\n" )
 	table.sort( unplaced )
-	for _, path in ipairs( unplaced ) do S.log( "not placed in Content", path ) end
+	for _, path in ipairs( unplaced ) do S.skip( "not placed in Content", path ) end
 
 	local linkList = {}
 	for dest, src in pairs( links ) do linkList[dest] = src end
@@ -486,6 +523,64 @@ if mode == "install" then
 		realOs.clock() - started ) )
 elseif mode == "check" then
 	loadGame()
+	-- Every keepsake the rack shows, and every displayed trait a plugin adds, must have its text and icon installed.
+	-- The engine shows a missing text as its raw Id and a missing icon as a blank slot, with no log line (README
+	-- Pitfalls, "Build checks"). The installed view: vanilla files, with placements.tsv's replacements and additions.
+	local installed = {}
+	local p = realIo.popen( "cd " .. quote( CONTENT ) .. " && find Game/Text/en Game/Animations -name '*.sjson' -type f" )
+	for rel in p:lines() do installed[rel] = CONTENT .. "/" .. rel end
+	p:close()
+	for line in realIo.lines( STAGING .. "/placements.tsv" ) do
+		local _, src, rel = line:match( "^([^\t]+)\t([^\t]+)\t([^\t]+)$" )
+		if rel and ( rel:match( "^Game/Text/en/" ) or rel:match( "^Game/Animations/" ) ) and rel:match( "%.sjson$" ) then
+			installed[rel] = src
+		end
+	end
+	local texts, anims = {}, {}
+	for rel, real in pairs( installed ) do
+		local into = rel:match( "^Game/Text/" ) and texts or anims
+		local key = into == texts and "Id" or "Name"
+		local text = readAll( real )
+		for id in text:gmatch( "[%s{]" .. key .. "%s*=%s*\"([^\"]+)\"" ) do into[id] = true end
+		for id in text:gmatch( "[%s{]" .. key .. "%s*=%s*([%w_%-%.]+)" ) do into[id] = true end
+	end
+	local missing = {}
+	local function need( set, id, what )
+		if type( id ) == "string" and not set[id] then
+			table.insert( missing, what .. " " .. id )
+		end
+	end
+	local checked = {}
+	local function checkTrait( name )
+		local trait = TraitData and TraitData[name]
+		if trait == nil or checked[name] then return end
+		checked[name] = true
+		need( texts, trait.Name or name, "text" )
+		need( texts, trait.CustomTrayText, "text" )
+		need( anims, trait.Icon, "icon" )
+		for _, signoff in ipairs( trait.SignOffData or {} ) do need( texts, signoff.Text, "text" ) end
+	end
+	local rack = ScreenData and ScreenData.KeepsakeRack and ScreenData.KeepsakeRack.ItemOrder or {}
+	for _, name in ipairs( rack ) do checkTrait( name ) end
+	for name, trait in pairs( TraitData or {} ) do
+		for _, guid in ipairs( rom.mods.loading_order ) do
+			if string.sub( name, 1, #guid + 1 ) == guid .. "-" and trait.Icon ~= nil then checkTrait( name ) end
+		end
+	end
+	for _, gift in pairs( GiftData or {} ) do
+		local first = type( gift ) == "table" and gift[1]
+		if type( first ) == "table" and checked[first.Gift] then
+			need( anims, gift.MaxedIcon, "icon" )
+			need( anims, gift.MaxedSticker, "icon" )
+		end
+	end
+	table.sort( missing )
+	for _, what in ipairs( missing ) do
+		S.log( "FAILED missing in installed files:", what )
+		S.failures = S.failures + 1
+	end
+	S.log( string.format( "keepsake/trait assets: %d traits checked (%d in the keepsake rack), %d missing", ( function()
+		local n = 0 for _ in pairs( checked ) do n = n + 1 end return n end )(), #rack, #missing ) )
 	local zj = rom.mods["NikkelM-Zagreus_Journey"]
 	print( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %s, %.0fs", S.failures,
 		tostring( zj and zj.IsValidInstallation ), memoryReport(), realOs.clock() - started ) )
@@ -584,5 +679,24 @@ else
 	writeAll( STAGING .. "/exists.txt", table.concat( exists, "\n" ) .. "\n" )
 	print( string.format( "runtime pass: %d files read, %d sjson decodes saved, %d existing files, %d failures, %.0fs",
 		#readOrder, decodedCount, #exists, S.failures, realOs.clock() - started ) )
+end
+
+-- Skips (Modloader's S.skip: stubs, dropped writes, unplaced files) need a reason in tools/build_allowlist.lua.
+do
+	local TOOLS = ( arg[0]:match( "^(.*)/[^/]+$" ) or "." )
+	local allowlist = assert( realLoadfile( TOOLS .. "/build_allowlist.lua" ) )()
+	local unexplained = 0
+	for _, key in ipairs( S.skipOrder ) do
+		local explained = false
+		for _, rule in ipairs( allowlist ) do
+			if string.find( key, rule.match ) then explained = true break end
+		end
+		if not explained then
+			S.log( "FAILED unexplained skip (add it to tools/build_allowlist.lua with a reason, or fix it):", key )
+			unexplained = unexplained + 1
+		end
+	end
+	S.failures = S.failures + unexplained
+	print( string.format( "%s pass: %d skips, %d unexplained", mode, #S.skipOrder, unexplained ) )
 end
 if S.failures > 0 then realOs.exit( 1 ) end

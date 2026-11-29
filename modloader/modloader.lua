@@ -48,6 +48,27 @@ function S.flushLog()
 	S.logBuffer = {}
 end
 
+-- Stand-ins that don't do what Hell2Modding does (stubs, dropped writes, ignored results). The first use of each is
+-- logged ("skip ..."), in game too, so a play log shows which ones the mod really reaches. The offline passes fail on
+-- any skip that tools/build_allowlist.lua doesn't explain (README Pitfalls, "Build checks").
+S.skips = {}
+S.skipOrder = {}
+function S.skip( what, detail )
+	local key = detail ~= nil and ( what .. " " .. tostring( detail ) ) or what
+	if S.skips[key] then
+		return
+	end
+	S.skips[key] = true
+	table.insert( S.skipOrder, key )
+	S.log( "skip", key )
+end
+local function stub( name, result )
+	return function()
+		S.skip( "stub", name )
+		return result
+	end
+end
+
 local function normalize( path )
 	path = string.gsub( path, "\\", "/" )
 	path = string.gsub( path, "/+", "/" )
@@ -118,7 +139,7 @@ S.io = {}
 function S.io.open( path, mode )
 	mode = mode or "r"
 	if string.sub( mode, 1, 1 ) ~= "r" then
-		S.log( "io.open write dropped", path )
+		S.skip( "io write dropped", path )
 		return setmetatable( { text = "", pos = 1 }, fileMethods )
 	end
 	local text = readVirtual( path )
@@ -134,15 +155,22 @@ function S.io.lines( path )
 	local file = assert( S.io.open( path ) )
 	return file:lines()
 end
-function S.io.write() end
+S.io.write = stub( "io.write" )
 
+-- The game's Lua has no os. os.clock rises a little on each call, so a busy-wait on it ends (Zagreus' Journey's
+-- FirstTimeSetup.lua:29-30 retries a copy that way); the mod only uses it otherwise to time its own loading.
+S.clockTicks = 0
 S.os = {
-	clock = function() return 0 end,
-	time = function() return 0 end,
-	date = function() return "" end,
-	remove = function() return true end,
-	rename = function() return true end,
-	getenv = function() return nil end,
+	clock = function()
+		S.skip( "stub", "os.clock" )
+		S.clockTicks = S.clockTicks + 1
+		return S.clockTicks / 1000
+	end,
+	time = stub( "os.time", 0 ),
+	date = stub( "os.date", "" ),
+	remove = stub( "os.remove", true ),
+	rename = stub( "os.rename", true ),
+	getenv = stub( "os.getenv" ),
 }
 
 -- require: standard libraries (as package.loaded has them) and modules registered in S.preload.
@@ -190,11 +218,12 @@ function rom.log.error( arg, level )
 	S.log( "error", arg )
 	error( arg, ( level or 1 ) + 1 )
 end
-function rom.log.refresh_filters() end
+rom.log.refresh_filters = stub( "rom.log.refresh_filters" )
 
 rom.path = {}
 -- Like ReturnOfModdingBase's path.cpp (std::filesystem::path /=): non-string arguments are skipped, and an absolute
--- part replaces what came before. GodsAPI passes rom.paths.Content uncalled, so its paths are relative there too.
+-- part replaces what came before. GodsAPI, SharedKeepsakePort and the OST mod pass rom.paths.Content uncalled, so
+-- their paths are relative, as under Hell2Modding. Their sjson hooks still fire there: hooks match by substring.
 function rom.path.combine( ... )
 	local res = ""
 	for i = 1, select( "#", ... ) do
@@ -223,18 +252,18 @@ function rom.path.stem( path )
 	local name = rom.path.filename( path )
 	return ( string.match( name, "^(.*)%.[^.]*$" ) ) or name
 end
-function rom.path.create_directory() return true end
+rom.path.create_directory = stub( "rom.path.create_directory", true )
 function rom.path.exists( path )
 	path = normalize( path )
 	return S.vfs[path] ~= nil or S.exists[path] ~= nil or loadfile( path ) ~= nil
 end
 function rom.path.copy_file( src, dest )
-	S.log( "unsupported rom.path.copy_file", src )
+	S.skip( "stub", "rom.path.copy_file" )
 	return false, "Modloader can't copy files in-game"
 end
-function rom.path.get_files() return {} end
-function rom.path.get_directories() return {} end
-function rom.path.add_file_watcher() end
+function rom.path.get_files() S.skip( "stub", "rom.path.get_files" ) return {} end
+function rom.path.get_directories() S.skip( "stub", "rom.path.get_directories" ) return {} end
+rom.path.add_file_watcher = stub( "rom.path.add_file_watcher" )
 
 rom.paths = {}
 function rom.paths.Content() return S.content end
@@ -250,19 +279,23 @@ function rom.on_import.pre( callback ) table.insert( S.preImport, callback ) end
 function rom.on_import.post( callback ) table.insert( S.postImport, callback ) end
 
 rom.gui = {}
-function rom.gui.add_always_draw_imgui() end
-function rom.gui.add_imgui() end
-function rom.gui.add_to_menu_bar() end
-function rom.gui.is_open() return false end
-function rom.gui.toggle() end
+rom.gui.add_always_draw_imgui = stub( "rom.gui.add_always_draw_imgui" )
+rom.gui.add_imgui = stub( "rom.gui.add_imgui" )
+rom.gui.add_to_menu_bar = stub( "rom.gui.add_to_menu_bar" )
+rom.gui.is_open = stub( "rom.gui.is_open", false )
+rom.gui.toggle = stub( "rom.gui.toggle" )
 
 -- sjson hooks need the engine's file reader; record them (an offline step applies them) and log anything else.
+-- S.sjsonHookOrder keeps registration order across paths: Hell2Modding runs every hook whose path is contained in the
+-- file's path (check_path in data.cpp), in the order registered, so one file can get hooks from several paths.
 S.sjsonHooks = {}
+S.sjsonHookOrder = {}
 rom.data = {}
 function rom.data.on_sjson_read_as_string( callback, path )
 	path = normalize( path )
 	S.sjsonHooks[path] = S.sjsonHooks[path] or {}
 	table.insert( S.sjsonHooks[path], callback )
+	table.insert( S.sjsonHookOrder, { path = path, callback = callback } )
 end
 rom.data.SJSON_DATA_DIR_NAME = "Hell2Modding-SJSON"
 -- Hell2Modding hands these files to the engine; on Mac the stage script copies them into Content instead.
@@ -283,7 +316,7 @@ function rom.data.load_package_overrides_set( name, overrides )
 end
 setmetatable( rom.data, { __index = function( _, key )
 	return function()
-		S.log( "unsupported rom.data." .. tostring( key ) )
+		S.skip( "stub", "rom.data." .. tostring( key ) )
 	end
 end } )
 
@@ -305,18 +338,14 @@ function rom.audio.load_bank( path )
 	return true
 end
 rom.tethers = {}
-function rom.tethers.add()
-	if not S.warnedTethers then
-		S.warnedTethers = true
-		S.log( "unsupported rom.tethers.add" )
-	end
-end
+rom.tethers.add = stub( "rom.tethers.add" )
 rom.inputs = {}
-function rom.inputs.enable_vanilla_debug_keybinds() end
-function rom.inputs.on_key_pressed() end
--- ImGui is only called from GUI callbacks, which never run here.
-local function noop() end
-rom.ImGui = setmetatable( {}, { __index = function() return noop end } )
+rom.inputs.enable_vanilla_debug_keybinds = stub( "rom.inputs.enable_vanilla_debug_keybinds" )
+rom.inputs.on_key_pressed = stub( "rom.inputs.on_key_pressed" )
+-- ImGui should only be called from GUI callbacks, which never run here; a skip shows if anything else calls it.
+rom.ImGui = setmetatable( {}, { __index = function( _, key )
+	return stub( "rom.ImGui." .. tostring( key ) )
+end } )
 for _, name in ipairs( { "ImGuiCol", "ImGuiTreeNodeFlags", "ImGuiWindowFlags", "ImGuiCond", "ImGuiKey",
 	"ImGuiInputTextFlags", "ImGuiStyleVar", "ImGuiComboFlags", "ImGuiSelectableFlags" } ) do
 	rom[name] = setmetatable( {}, { __index = function() return 0 end } )
@@ -412,8 +441,8 @@ function configFile:remove( section, key )
 		end
 	end
 end
-function configFile:save() end
-function configFile:reload() end
+configFile.save = stub( "config file save" )
+configFile.reload = stub( "config file reload" )
 rom.config = { config_file = configFile }
 rom.toml = {}
 function rom.toml.decodeFromFile( path ) error( "Modloader has no toml: " .. tostring( path ) ) end
@@ -539,7 +568,7 @@ local function fire( callbacks, name, kind )
 		report( kind .. " " .. name, ok, err )
 		if ok and err ~= nil and kind == "pre" then
 			-- Hell2Modding can set the script's _ENV from a pre-import result; nothing here needs it yet.
-			S.log( "pre-import env ignored", name )
+			S.skip( "pre-import env ignored", name )
 		end
 	end
 end

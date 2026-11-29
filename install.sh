@@ -80,7 +80,7 @@ build_modloader() {
 offline() {
   ZJ_LPEG_SO="$LPEG_SO" "$LUA" "$HERE/tools/offline.lua" "$1" "$MODLOADER_DIR" "$2" "$BUILD/staging" "$H1" > "$BUILD/$1.log" 2>&1 \
     || { tail -20 "$BUILD/$1.log" >&2; echo "offline $1 pass failed, see $BUILD/$1.log" >&2; exit 1; }
-  tail -1 "$BUILD/$1.log"
+  tail -2 "$BUILD/$1.log"
 }
 
 # The install pass (14 s with native LPeg, ~3 min without) depends only on: the install modloader (Modloader, plugin code, LuLPeg, install config), the
