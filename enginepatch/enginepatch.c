@@ -11,7 +11,7 @@
 //                    the originals) and dump the voice-bank actor list (AudioData::Data mActors) once it's filled.
 //   ENGINEPATCH_SKIP_BANKS / ENGINEPATCH_SKIP_VOICE   comma-separated names (a trailing * matches a prefix): with ENGINEPATCH_AUDIO=1, those
 //                    LoadBank / LoadVoiceBank calls are logged and skipped, to bisect which load breaks FMOD.
-//   ENGINEPATCH_NO_BINK=1    don't install the Bink flash/outline fix (below).
+//   ENGINEPATCH_NO_BINK=1, ENGINEPATCH_NO_SPRITE_OUTLINE=1, ENGINEPATCH_NO_TETHERS=1   leave out those fixes (below).
 //   ENGINEPATCH_BINK_TEST=flash:RRGGBBAA or outline:RRGGBBAA   draw every plain Bink draw as a flash or an outline,
 //                    to check the fix on the main menu (its background is a Bink movie).
 //

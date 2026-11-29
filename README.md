@@ -16,9 +16,9 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Fixed, waiting for a play test:**
 - **Flashes and outlines on Hades 1 characters and enemies** (enginepatch, 11-29). They're Bink-animated, and the Mac engine drew Bink objects with the plain video shader, so Hades 1 enemies had no white flash before an attack or when hit. Separately, the Mac `AddOutline` only outlines 3D models, so sprites and Bink enemies had no outline (the mod's yellow elite outline). Both shader paths were checked on the main menu (its background is a Bink movie); the outline requests haven't been seen in a fight yet.
+- **Tethers** (`rom.tethers`, enginepatch, 11-29): the Hydra's neck segments and the crystals around crystal enemies stay tied to their anchor. The game loads with it, and the Lua side gets it; no tethered enemy has been seen yet.
 
 **Doesn't work yet:**
-- **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
 - **A few Zagreus voice lines are missing** (FMOD error 74 in the enginepatch log, `ZagreusField_*`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`, e.g. Melinoë and Odysseus) also log error 74, but they have no recording on PC either: the cue names only key the text.
@@ -130,6 +130,7 @@ Three pieces stand in for Hell2Modding.
      - it applies the mod's package override lists in the engine's `LoadPackage`, as Hell2Modding does;
      - it guards `Obstacle::IsObscuring` against obstacles with no animation, as Hell2Modding does;
      - it raises each thread's frame allocator from 200 KB to 20 MB, as Hell2Modding does;
+     - it runs Hell2Modding's tether solver for `rom.tethers`, registered in Lua after `luaL_openlibs`;
      - it draws flashes and outlines on Bink-animated things, and queues outlines for sprites and Bink things, as Hell2Modding's `bink_rendering` and `sprite_outline` do.
    - **Engine options**: `/LuaMemoryPoolSize=0 /AudioMemoryPoolSize=0 /AudioMemoryPoolVoiceSize=0` remove the fixed Lua and FMOD memory pools, as Hell2Modding does.
 
@@ -153,7 +154,7 @@ Three pieces stand in for Hell2Modding.
 | FMOD `getEvent` hook (GUID events) | dyld `__interpose` in enginepatch | Works |
 | (Windows doesn't crash here) | enginepatch patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Works |
 | `print` replaced for the whole Lua state | The modloader sets `_G.print`, logged as `ModloaderLog_print_…` | Works |
-| `rom.tethers.add` | None; logged and skipped | **Missing** |
+| `rom.tethers` (`tethers.cpp`) | enginepatch, the same solver and hooks; Lua gets it as the global `EnginepatchTethers` | Loads; play test pending |
 | Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | enginepatch: the engine's YRB flasher effects, and its unused `OutlineBink` shader in the editor-only outline slot (Engine facts) | Checked on the main menu; play test pending |
 | 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Loads; play test pending |
 | Thread frame allocator 200 KB → 20 MB | enginepatch, the same two constants in `ThreadBumpAllocator`'s constructor | Works (loads); no overflow was seen before either |
@@ -190,7 +191,7 @@ The modloader reads the file at each unit spawn and each Cauldron opening, so ed
 
 **enginepatch switches** (environment variables for `./play.sh` or `tools/launch.sh`):
 - `ENGINEPATCH_BINK_TEST=flash:RRGGBBAA` or `outline`: draws every plain Bink draw as a flash in that colour, or as an outline (of the luma plane). The main menu's background is a Bink movie, so this checks both shader paths without playing.
-- `ENGINEPATCH_NO_BINK=1`, `ENGINEPATCH_NO_SPRITE_OUTLINE=1`: leave out those fixes, to compare.
+- `ENGINEPATCH_NO_BINK=1`, `ENGINEPATCH_NO_SPRITE_OUTLINE=1`, `ENGINEPATCH_NO_TETHERS=1`: leave out those fixes, to compare.
 - The enginepatch log notes the first Bink draw with each `mShader` value (`bink draw: first with mShader 5` is a flash, 2 an outline) and the first few 2D outline requests.
 
 **Inspecting the loaded game data offline:** `ZJ_PROBE=<file.lua>` runs a Lua snippet after the check pass loads the game and all plugins (it gets `print` as its argument). While the mod is installed, the game scripts carry our hook lines, so point `ZJ_SCRIPTS` at a folder of the originals (links to `Content/Scripts/*.lua`, overridden by `install/state/orig/Scripts/*.lua`):
@@ -201,13 +202,12 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **Play-test flashes and outlines** (Status, "Fixed, waiting for a play test"). In a run: Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
-2. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
-3. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
-4. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
-5. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
-6. **Publish** (see below).
-7. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+1. **Play-test flashes, outlines and tethers** (Status, "Fixed, waiting for a play test"). Tethers: the Bone Hydra's necks follow its head, and the crystals stay around crystal enemies; the enginepatch log shows `tethers.add(…)`. Flashes and outlines: in a run, Hades 1 enemies flash white before attacking and when hit; elite enemies (with the Pact's elite condition, or the "Elite" variants) have a yellow outline. With the `outlineEnemies` debug switch, every Hades 1 enemy, Cerberus and the urns get a magenta outline. The enginepatch log should show `bink draw: first with mShader 5` and `2D outline: request …`.
+2. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
+3. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
+4. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
+5. **Publish** (see below).
+6. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -271,7 +271,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Covered another way:** sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`), by files placed in `Content`. Hell2Modding redirects plugin files by file name for `.pkg`, `.pkg_manifest`, `.gpk`, `.map_text`, `.thing_bin`, `.fsb`, `.bik` and `.bik_atlas`; placing them covers a superset. Memory pools, by engine options.
 - **Ported differently:** `bink_rendering` and `sprite_outline` (see "Rendering" below).
 - **Ported:** the thread frame allocator size (the Mac constructor ignores its argument and loads 200 KB twice, for the allocation and the capacity; both become 20 MB).
-- **Missing, not needed yet:** `sStringsBuffer` (Next steps 5); zh-TW line-break hooks.
+- **Missing, not needed yet:** `sStringsBuffer` (Next steps 4); zh-TW line-break hooks.
 - **Not needed for this mod:** Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`), which serialise Hell2Modding's cross-thread Lua callbacks; ImGui and input; 3D model remap (`DoDraw3D`) and vertex/index pool sizes (the mod ships no `.gpk`); hot-reload guards; analytics, freeze-detector and crash-reporter suppression; `IsContentFolderModified` (not in the Mac binary).
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Its 128-slot visited set has the same kind of limit: a node visited after the 128th with an attached child would loop forever. Flat trees of up to 880 nodes are fine.
 
