@@ -668,6 +668,18 @@ function S.applyHeroBoost( debug )
 	hero.Health = hero.MaxHealth
 	hero.Mana = hero.MaxMana
 end
+-- The region time limit vow (BiomeSpeedShrineUpgrade) only adds time in a region's first room (RoomLogic.lua,
+-- BiomeStartRoom), so a run started in a later room would begin at 0:00 and lose life from the first second.
+function S.startRoomBiomeTime()
+	if CurrentRun == nil or GetNumShrineUpgrades == nil or GetNumShrineUpgrades( "BiomeSpeedShrineUpgrade" ) <= 0 then
+		return
+	end
+	local extra = MetaUpgradeData.BiomeSpeedShrineUpgrade.ChangeValue
+	if extra ~= nil and ( CurrentRun.BiomeTime or 0 ) <= 0 then
+		CurrentRun.BiomeTime = extra
+		S.log( "debug switch: startRoom region timer", extra )
+	end
+end
 function S.wrapStartNewRun()
 	if StartNewRun == nil or StartNewRun == S.startNewRunWrapper then
 		return
@@ -700,6 +712,9 @@ function S.wrapStartNewRun()
 			end
 		end
 		local run = base( prevRun, args )
+		if args ~= nil and args.RoomName ~= nil and args.RoomName == room then
+			S.startRoomBiomeTime()
+		end
 		local ok, err = pcall( S.applyHeroBoost, S.readDebug() )
 		if not ok then S.log( "debug heroHealth/heroMana failed:", tostring( err ) ) end
 		return run

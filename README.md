@@ -186,7 +186,7 @@ return { outlineEnemies = true, flashEnemies = true }
 
 - `outlineEnemies`: every unit gets a magenta outline when it spawns (`AddOutline`). Units include breakables, NPCs and familiars, not only enemies.
 - `flashEnemies`: every unit flashes white every 2 seconds (`Flash`).
-- `startRoom = "X_Boss01"`: the next run from the Crossroads door starts in that room, with the earlier regions marked as reached and no boons. For testing one fight without a full run. Boss rooms: `A_Boss01` (Megaera), `X_Boss01` (Bone Hydra), `Y_Boss01` (Theseus and Asterius), `D_Boss01` (Hades); the rooms before the first three are `A_PreBoss01`, `X_PreBoss01`, `Y_PreBoss01`. Remove it afterwards, or every run starts there.
+- `startRoom = "X_Boss01"`: the next run from the Crossroads door starts in that room, with the earlier regions marked as reached and no boons. For testing one fight without a full run. Boss rooms: `A_Boss01` (Megaera), `X_Boss01` (Bone Hydra), `Y_Boss01` (Theseus and Asterius), `D_Boss01` (Hades); the rooms before the first three are `A_PreBoss01`, `X_PreBoss01`, `Y_PreBoss01`. The region time limit vow (if on) gets its usual time, which only a region's first room grants. Remove it afterwards, or every run starts there.
 - `heroHealth = 1000, heroMana = 1000`: at every run start, Melinoë's max life and magic go up to those values (full), through the same hidden traits a max-life or max-magic reward adds. With `startRoom`, a boss can be fought without boons.
 - `explainItems = { "<WorldUpgrade name>", … }`: when the Cauldron opens, log whether each of those incantations' requirements passes (`ModloaderLog_debug_explain_…`). Note the Cauldron also reveals at most 3 new items per tab per night.
 

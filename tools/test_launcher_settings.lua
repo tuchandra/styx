@@ -68,6 +68,20 @@ write( debugFile, [[return { startRoom = "A_Boss01" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
 check( "debug startRoom in Tartarus", seen.RoomName == "A_Boss01" and seen.StartingBiome == "Tartarus"
 	and seen.RunOverrides.EnteredBiomes == 0 )
+GameState = { ShrineUpgrades = { BiomeSpeedShrineUpgrade = 1 } }
+function GetNumShrineUpgrades( name ) return GameState.ShrineUpgrades[name] or 0 end
+MetaUpgradeData = { BiomeSpeedShrineUpgrade = { ChangeValue = 300 } }
+local baseRun = vanillaStartNewRun
+StartNewRun = function( prevRun, args ) CurrentRun = { BiomeTime = 0 }; return baseRun( prevRun, args ) end
+S.wrapStartNewRun()
+write( debugFile, [[return { startRoom = "X_Boss01" }]] )
+StartNewRun( nil, { StartingBiome = "Tartarus" } )
+check( "debug startRoom: region timer gets its time", CurrentRun.BiomeTime == 300 )
+StartNewRun( nil, { StartingBiome = "F" } )
+check( "region timer untouched without startRoom", CurrentRun.BiomeTime == 0 )
+StartNewRun = vanillaStartNewRun
+S.wrapStartNewRun()
+GameState, GetNumShrineUpgrades, MetaUpgradeData, CurrentRun = nil, nil, nil, nil
 write( debugFile, [[return { startRoom = "NoSuchRoom" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
 check( "debug startRoom unknown: ignored", seen.RoomName == nil and seen.RunOverrides == nil )
