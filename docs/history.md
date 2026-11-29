@@ -92,4 +92,4 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - Same pattern as the `IsObscuring` crash: an unverified "isn't needed".
 - **Fix:** the build now applies hooks with Hell2Modding's substring match, in registration order.
 - **Build checks added** (README Pitfalls, "Build checks"): every skip needs a stated reason in `tools/build_allowlist.lua`; a hook that matches no file fails; keepsake text and icons are checked in the installed files.
-- An audit of the other such claims (engine hooks, the modloader's `rom.*` functions, the build) is running.
+- **Audit results.** Three read-only reviews of the engine hooks, the modloader's `rom.*` functions and the build, each claim checked against Hell2Modding's source and the Mac binary. Open items are in README Next steps 1 (outlines, Bink flashes, bank lifetime, thread allocator, strings buffer, `print`). Fixed now: `os.clock` rises, so a FirstTimeSetup busy-wait can end. Verified: the Saves audit, hook timing, plugin load order, `IsObscuring`, `LoadPackage`, FMOD `getEvent`, string intern, memory pools.
