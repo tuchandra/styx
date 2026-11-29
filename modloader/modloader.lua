@@ -347,8 +347,18 @@ function rom.audio.load_bank( path )
 	load( { Name = name, IgnoreAssert = true } )
 	return true
 end
-rom.tethers = {}
-rom.tethers.add = stub( "rom.tethers.add" )
+-- enginepatch provides the tether solver (README "How it works") as the global EnginepatchTethers; without it
+-- (offline passes, or a launch without enginepatch), the calls are logged and skipped.
+if type( EnginepatchTethers ) == "table" then
+	rom.tethers = EnginepatchTethers
+	S.log( "rom.tethers from enginepatch" )
+else
+	rom.tethers = {}
+	rom.tethers.add = stub( "rom.tethers.add", false )
+	rom.tethers.remove = stub( "rom.tethers.remove", false )
+	rom.tethers.remove_all = stub( "rom.tethers.remove_all" )
+	rom.tethers.clear_all = stub( "rom.tethers.clear_all" )
+end
 rom.inputs = {}
 rom.inputs.enable_vanilla_debug_keybinds = stub( "rom.inputs.enable_vanilla_debug_keybinds" )
 rom.inputs.on_key_pressed = stub( "rom.inputs.on_key_pressed" )

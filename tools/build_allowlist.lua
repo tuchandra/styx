@@ -32,6 +32,7 @@ return {
 	-- Features replaced or missing
 	{ match = "^stub rom%.gui%.",
 		reason = "Hell2Modding's ImGui overlay; the launcher app sets the mod's settings instead (README Settings)." },
-	{ match = "^stub rom%.tethers%.add$",
-		reason = "Known missing feature: tethered enemies roam free (README Status, Next steps)." },
+	{ match = "^stub rom%.tethers%.[a-z_]+$",
+		reason = "Offline only: in the game, enginepatch provides rom.tethers (EnginepatchTethers, set after " ..
+			"luaL_openlibs); the offline passes have no engine to move things." },
 }
