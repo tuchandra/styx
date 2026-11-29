@@ -74,8 +74,19 @@ check( "debug startRoom unknown: ignored", seen.RoomName == nil and seen.RunOver
 write( debugFile, [[return { startRoom = "X_Boss01" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus", ActiveBounty = "X" } )
 check( "debug startRoom leaves bounties alone", seen.RoomName == nil and seen.StartingBiome == "Tartarus" )
+write( debugFile, [[return { heroHealth = 1000, heroMana = 1000 }]] )
+CurrentRun = { Hero = { MaxHealth = 30, Health = 10, MaxMana = 50, Mana = 0 } }
+function GetProcessedTraitData( args ) return { PropertyChanges = { { LuaProperty = args.TraitName:match( "MaxHealth" ) and "MaxHealth" or "MaxMana" } } } end
+function AddTraitToHero( args )
+	local change = args.TraitData.PropertyChanges[1]
+	CurrentRun.Hero[change.LuaProperty] = CurrentRun.Hero[change.LuaProperty] + change.ChangeValue
+end
+StartNewRun( nil, { StartingBiome = "F" } )
+local hero = CurrentRun.Hero
+check( "debug heroHealth/heroMana: raised and filled", hero.MaxHealth == 1000 and hero.Health == 1000
+	and hero.MaxMana == 1000 and hero.Mana == 1000 )
 os.remove( debugFile )
-RoomData = nil
+RoomData, CurrentRun, GetProcessedTraitData, AddTraitToHero = nil, nil, nil, nil
 
 write( settings, [[return { startRegion = ]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )

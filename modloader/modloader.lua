@@ -644,6 +644,30 @@ S.regionsBefore = {
 	Elysium = { "Tartarus", "Asphodel" },
 	Styx = { "Tartarus", "Asphodel", "Elysium" },
 }
+-- debug.lua heroHealth = n, heroMana = n: at each run start, raise Melinoë's max life and magic to n and fill them,
+-- through the hidden traits a room's max-life and max-magic rewards add (TraitData.lua RoomRewardMaxHealthTrait),
+-- so the game's own max-health checks keep them.
+function S.applyHeroBoost( debug )
+	local hero = CurrentRun ~= nil and CurrentRun.Hero or nil
+	if hero == nil then
+		return
+	end
+	local boosts = {
+		{ want = debug.heroHealth, trait = "RoomRewardMaxHealthTrait", property = "MaxHealth" },
+		{ want = debug.heroMana, trait = "RoomRewardMaxManaTrait", property = "MaxMana" },
+	}
+	for _, boost in ipairs( boosts ) do
+		local have = hero[boost.property] or 0
+		if type( boost.want ) == "number" and boost.want > have then
+			local data = GetProcessedTraitData({ Unit = hero, TraitName = boost.trait })
+			data.PropertyChanges[1].ChangeValue = boost.want - have
+			AddTraitToHero({ TraitData = data })
+			S.log( "debug switch:", boost.property, have, "->", hero[boost.property] )
+		end
+	end
+	hero.Health = hero.MaxHealth
+	hero.Mana = hero.MaxMana
+end
 function S.wrapStartNewRun()
 	if StartNewRun == nil or StartNewRun == S.startNewRunWrapper then
 		return
@@ -675,7 +699,10 @@ function S.wrapStartNewRun()
 				S.log( "debug switch: run starts in room", room )
 			end
 		end
-		return base( prevRun, args )
+		local run = base( prevRun, args )
+		local ok, err = pcall( S.applyHeroBoost, S.readDebug() )
+		if not ok then S.log( "debug heroHealth/heroMana failed:", tostring( err ) ) end
+		return run
 	end
 	StartNewRun = S.startNewRunWrapper
 end
