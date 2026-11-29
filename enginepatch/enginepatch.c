@@ -15,7 +15,8 @@
 //   ENGINEPATCH_BINK_TEST=flash:RRGGBBAA or outline:RRGGBBAA   draw every plain Bink draw as a flash or an outline,
 //                    to check the fix on the main menu (its background is a Bink movie).
 //
-// Always on: flashes and outlines on Bink-animated drawables (see that section below).
+// Always on: flashes and outlines on Bink-animated drawables, and 2D outlines from AddOutline (sections below).
+// Always on: each thread's frame allocator is 20 MB instead of 200 KB, as in Hell2Modding.
 //
 // Always on: FMOD::Studio::System::getEvent is interposed (dyld __interpose) so "event:{guid}" becomes "{guid}". The
 // engine prefixes every sound name with "event:", and FMOD only parses a bare "{guid}" as an ID, so the mod's music
@@ -245,6 +246,30 @@ static void install_sort_score_fix(void) {
              patch_instruction((uintptr_t)G(kSortScoreAddSp), 0x910cc3ff, 0x913fc3ff);
     logf_("Obstacle::UpdateSortScore frame 816 -> 4080 bytes (attached-obstacle list 64 -> 880): %s",
           ok ? "patched" : "FAILED");
+}
+
+// Each thread's frame allocator (sgg::ThreadBumpAllocator, made on first use) is 200 KB; the constructor ignores its
+// size argument and loads the constant twice: for posix_memalign and for the capacity it checks against. Hell2Modding
+// raises it to 20 MB because mods overflow it (the engine then logs "ThreadBumpAllocator out of memory" and the caller
+// gets null). Each mov/movk pair becomes mov #0 / movk #0x140, lsl #16 (0x1400000). The memory is only reserved:
+// untouched pages cost nothing.
+enum : uintptr_t {
+    kBumpCtorCapacity = 0x1002723b8,  // mov w20, #0x2000; movk w20, #0x3, lsl #16  (stored at +0x18)
+    kBumpCtorAlloc = 0x1002723e4,     // mov w2, #0x2000; movk w2, #0x3, lsl #16    (posix_memalign size)
+};
+
+static void install_frame_allocator_size(void) {
+    const uint32_t *cap = (const uint32_t *)G(kBumpCtorCapacity), *alloc = (const uint32_t *)G(kBumpCtorAlloc);
+    if (cap[0] != 0x52840014 || cap[1] != 0x72a00074 || alloc[0] != 0x52840002 || alloc[1] != 0x72a00062) {
+        logf_("ThreadBumpAllocator: unexpected instructions; not patching");
+        return;
+    }
+    // Size first, then capacity: a capacity larger than the block would overrun it.
+    int ok = patch_instruction((uintptr_t)&alloc[0], 0x52840002, 0x52800002) &&
+             patch_instruction((uintptr_t)&alloc[1], 0x72a00062, 0x72a02802) &&
+             patch_instruction((uintptr_t)&cap[0], 0x52840014, 0x52800014) &&
+             patch_instruction((uintptr_t)&cap[1], 0x72a00074, 0x72a02814);
+    logf_("ThreadBumpAllocator 200 KB -> 20 MB: %s", ok ? "patched" : "FAILED");
 }
 
 // ---- audio diagnostics ----
@@ -1025,6 +1050,7 @@ __attribute__((constructor)) static void init(void) {
     logf_("at load: sInitialized %u, items %u, bytes %u", *(uint8_t *)G(kInitialized), *(uint32_t *)G(kItemCount),
           *(uint32_t *)G(kBufferLen));
     install_sort_score_fix();
+    install_frame_allocator_size();
     install_is_obscuring_guard();
     install_package_overrides();
     install_bink_rendering();
