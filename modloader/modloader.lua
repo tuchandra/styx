@@ -651,7 +651,15 @@ function S.wrapStartNewRun()
 	local base = StartNewRun
 	S.startNewRunWrapper = function( prevRun, args )
 		local region = S.readSettings().startRegion
-		local before = S.regionsBefore[region]
+		-- debug.lua startRoom = "<room name>": the run starts in that room, e.g. "X_Boss01" (the Bone Hydra).
+		local room = S.readDebug().startRoom
+		local roomData = type( room ) == "string" and RoomData ~= nil and RoomData[room] or nil
+		if roomData ~= nil and ( roomData.RoomSetName == "Tartarus" or S.regionsBefore[roomData.RoomSetName] ~= nil ) then
+			region = roomData.RoomSetName
+		else
+			room = nil
+		end
+		local before = S.regionsBefore[region] or ( room ~= nil and {} ) or nil
 		if before ~= nil and type( args ) == "table" and args.StartingBiome == "Tartarus" and args.RoomName == nil
 			and args.ActiveBounty == nil then
 			local overrides = {}
@@ -662,6 +670,10 @@ function S.wrapStartNewRun()
 			args.StartingBiome = region
 			args.RunOverrides = overrides
 			S.log( "launcher: run starts in", region )
+			if room ~= nil then
+				args.RoomName = room
+				S.log( "debug switch: run starts in room", room )
+			end
 		end
 		return base( prevRun, args )
 	end
