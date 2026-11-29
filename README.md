@@ -181,7 +181,7 @@ The modloader reads the file at each enemy spawn, so a change applies from the n
 1. **Audit findings to settle (2026-11-29; history, "Audit").** From reading Hell2Modding against the Mac binary:
    - **To reproduce outlines and flashes:** the [debug switches](#debug-switches).
    - **Outlines:** Hell2Modding's sprite outline hooks (`sprite_outline.cpp`) draw outlines on 2D things; Mac vanilla only outlines 3D models. Hades 1 elites may have no outline.
-   - **Flashes on Bink-animated enemies** (`bink_rendering.cpp`): Mac `DrawManager::DoDraw` ignores the Flasher/Outline shader for Bink drawables. Hades 1 enemies may show no pre-attack or hit flash.
+   - **Flashes and outlines on Bink-animated things: confirmed missing** (2026-11-29, debug switches in Styx: the Hades 1 urns (sprites) and the raven (Hades II) flash, Cerberus (`Binks = { "Cerberus_HubIdle_Bink", … }`) neither flashes nor outlines). Hell2Modding's `bink_rendering.cpp` lets Bink drawables use the Flasher/Outline shader; Mac `DrawManager::DoDraw` always picks the Bink shader. So Hades 1 enemies have no pre-attack or hit flash and no elite outline. Fix in enginepatch; the Metal shader's Bink plane binding is unverified.
    - **`rom.audio.load_bank` bank lifetime:** the modloader loads banks through `LoadPackages` (group 1, unloaded on map change); Hell2Modding uses the Base group. OST / Music Maker tracks may go silent after a room change.
    - **Thread frame allocator:** Hell2Modding raises it from 200 KB to 20 MB; enginepatch doesn't. Look for `ThreadBumpAllocator out of memory` in `Hades II.log`.
    - **`sStringsBuffer`:** Hell2Modding enlarges it 8×; needed before other languages.
