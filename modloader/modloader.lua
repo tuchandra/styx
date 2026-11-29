@@ -706,14 +706,27 @@ function S.wrapStartNewRun()
 			args.StartingBiome = region
 			args.RunOverrides = overrides
 			S.log( "launcher: run starts in", region )
-			if room ~= nil then
-				args.RoomName = room
-				S.log( "debug switch: run starts in room", room )
-			end
+		else
+			room = nil
 		end
-		local run = base( prevRun, args )
-		if args ~= nil and args.RoomName ~= nil and args.RoomName == room then
+		local run
+		if room ~= nil then
+			-- Not args.RoomName: that skips ChooseStartingRoom, where the mod marks the run as modded
+			-- (ModsNikkelMHadesBiomesIsModdedRun; without it, e.g. dead Hydra heads keep their necks). Instead the
+			-- first room created (ChooseStartingRoom's) becomes this one.
+			S.log( "debug switch: run starts in room", room )
+			local createRoom = CreateRoom
+			CreateRoom = function( _, ... )
+				CreateRoom = createRoom
+				return createRoom( RoomData[room], ... )
+			end
+			local ok, result = pcall( base, prevRun, args )
+			CreateRoom = createRoom
+			if not ok then error( result, 0 ) end
+			run = result
 			S.startRoomBiomeTime()
+		else
+			run = base( prevRun, args )
 		end
 		local ok, err = pcall( S.applyHeroBoost, S.readDebug() )
 		if not ok then S.log( "debug heroHealth/heroMana failed:", tostring( err ) ) end

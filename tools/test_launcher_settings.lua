@@ -35,7 +35,13 @@ check( "config overlay keeps other values", S.configValues["Mod.cfg"]["config|b"
 
 local seen
 local doorOverrides = { Keep = 1 }
-local function vanillaStartNewRun( prevRun, args ) seen = args; return {} end
+-- Like the game's: the first room comes from ChooseStartingRoom's CreateRoom call.
+local function vanillaStartNewRun( prevRun, args )
+	seen = args
+	seen.Room = CreateRoom ~= nil and CreateRoom( { Name = "Chosen" }, args ) or nil
+	return {}
+end
+function CreateRoom( roomData ) return roomData end
 StartNewRun = vanillaStartNewRun
 S.wrapStartNewRun()
 S.wrapStartNewRun()
@@ -59,14 +65,14 @@ StartNewRun( nil, { StartingBiome = "Tartarus" } )
 check( "setting re-read each run", seen.StartingBiome == "Tartarus" and seen.RunOverrides == nil )
 
 local debugFile = dir .. "/debug.lua"
-RoomData = { X_Boss01 = { RoomSetName = "Asphodel" }, A_Boss01 = { RoomSetName = "Tartarus" } }
+RoomData = { X_Boss01 = { Name = "X_Boss01", RoomSetName = "Asphodel" }, A_Boss01 = { Name = "A_Boss01", RoomSetName = "Tartarus" } }
 write( debugFile, [[return { startRoom = "X_Boss01" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
-check( "debug startRoom: room and its region", seen.RoomName == "X_Boss01" and seen.StartingBiome == "Asphodel"
+check( "debug startRoom: room and its region", seen.Room.Name == "X_Boss01" and seen.RoomName == nil and seen.StartingBiome == "Asphodel"
 	and seen.RunOverrides.EnteredBiomes == 1 and seen.RunOverrides.BiomesReached.Tartarus )
 write( debugFile, [[return { startRoom = "A_Boss01" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
-check( "debug startRoom in Tartarus", seen.RoomName == "A_Boss01" and seen.StartingBiome == "Tartarus"
+check( "debug startRoom in Tartarus", seen.Room.Name == "A_Boss01" and seen.StartingBiome == "Tartarus"
 	and seen.RunOverrides.EnteredBiomes == 0 )
 GameState = { ShrineUpgrades = { BiomeSpeedShrineUpgrade = 1 } }
 function GetNumShrineUpgrades( name ) return GameState.ShrineUpgrades[name] or 0 end
@@ -84,10 +90,11 @@ S.wrapStartNewRun()
 GameState, GetNumShrineUpgrades, MetaUpgradeData, CurrentRun = nil, nil, nil, nil
 write( debugFile, [[return { startRoom = "NoSuchRoom" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
-check( "debug startRoom unknown: ignored", seen.RoomName == nil and seen.RunOverrides == nil )
+check( "CreateRoom restored after a startRoom run", CreateRoom( { Name = "Later" } ).Name == "Later" )
+check( "debug startRoom unknown: ignored", seen.Room.Name == "Chosen" and seen.RunOverrides == nil )
 write( debugFile, [[return { startRoom = "X_Boss01" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus", ActiveBounty = "X" } )
-check( "debug startRoom leaves bounties alone", seen.RoomName == nil and seen.StartingBiome == "Tartarus" )
+check( "debug startRoom leaves bounties alone", seen.Room.Name == "Chosen" and seen.StartingBiome == "Tartarus" )
 write( debugFile, [[return { heroHealth = 1000, heroMana = 1000 }]] )
 CurrentRun = { Hero = { MaxHealth = 30, Health = 10, MaxMana = 50, Mana = 0 } }
 function GetProcessedTraitData( args ) return { PropertyChanges = { { LuaProperty = args.TraitName:match( "MaxHealth" ) and "MaxHealth" or "MaxMana" } } } end
