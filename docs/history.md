@@ -1,8 +1,8 @@
-# History: how we got here (2026-11-27/28)
+# History: how we got here (2026-11-27 to 29)
 
-A condensed log of the spike, stage by stage. The full play-by-play is in git history (README.md before commit "Compact docs"). Logs from probe runs are in `probe/logs/` (not committed).
+A condensed log of the spike, stage by stage. The full play-by-play is in git history (README.md before commit "Compact docs"). Launch logs are in `enginepatch/logs/` (not committed).
 
-**Names today:** stage 7's script is `install.sh` (its build and state live in `install/`), and stage 8's probe is `probe/`. The stage 1–6 scripts and their helpers were deleted on 11-28; they're in git history.
+**Names today:** stage 7's script is `install.sh` (its build and state live in `install/`); MacShim is the **modloader** and stage 8's probe is **enginepatch** (renamed 11-28). The stage 1–6 scripts and their helpers were deleted on 11-28; they're in git history before commit "Remove stages 1–6".
 
 ## Stages 1–4: file drops and hand-ported Lua (11-27)
 
@@ -92,10 +92,9 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
   - Same pattern as the `IsObscuring` crash: an unverified "isn't needed".
 - **Fix:** the build now applies hooks with Hell2Modding's substring match, in registration order.
 - **Build checks added** (README Pitfalls, "Build checks"): every skip needs a stated reason in `tools/build_allowlist.lua`; a hook that matches no file fails; keepsake text and icons are checked in the installed files.
-- **Audit results.** Three read-only reviews of the engine hooks, the modloader's `rom.*` functions and the build, each claim checked against Hell2Modding's source and the Mac binary. Open items are in README Next steps 1 (outlines, Bink flashes, bank lifetime, thread allocator, strings buffer, `print`). Fixed now: `os.clock` rises, so a FirstTimeSetup busy-wait can end. Verified: the Saves audit, hook timing, plugin load order, `IsObscuring`, `LoadPackage`, FMOD `getEvent`, string intern, memory pools.
+- **Audit results.** Three read-only reviews of the engine hooks, the modloader's `rom.*` functions and the build, each claim checked against Hell2Modding's source and the Mac binary. New gaps: Bink flash/outline shaders, 2D outlines, the thread frame allocator, `sStringsBuffer` (README Next steps). Settled items are in README Engine facts. Fixed now: `os.clock` rises, so a FirstTimeSetup busy-wait can end.
 - **Logging fixes.** `print` is now replaced for the whole Lua state, as in Hell2Modding (ENVY's `import_as_fallback` had sent Zagreus' Journey's errors to the game's no-op print). Vfs misses, `rom.path.exists` false, and reads of files the build didn't record are now skips, logged in game and checked in the build.
   - First build with it: 1,670 "unrecorded" hits were the mod's required-file check, which opens and closes each file (`FileHandling.lua:96`). Logging moved from open to read.
-- **Debug switches** (README): `debug.lua` next to the launcher settings outlines and flashes every enemy, to check Hades 1 enemies' outlines and flashes on purpose.
+- **Debug tools** (README, Debug switches): `debug.lua` next to the launcher settings outlines and flashes every unit, or explains why a Cauldron item is hidden; `ZJ_PROBE` inspects the loaded game data offline.
 - **Bink flashes confirmed missing** with the debug switches, in Styx. The urns (sprites) and the raven (Hades II) flash, but Cerberus (Bink-animated) neither flashes nor outlines. This matches the audit's `bink_rendering` finding: Hades 1 enemies lose the pre-attack and hit flashes.
-- **OST incantation not in the Cauldron:** not a bug. The `explainItems` switch logged all four requirements as passing. The Cauldron reveals at most 3 new items per tab per night, in list order (`GhostAdminData.lua:171`, `GhostAdminLogic.lua:232-250`), and this one is item 24 in Zagreus' Journey's tab.
-- **Sound banks stay loaded:** the banks loaded through `rom.audio.load_bank` were never unloaded across ~40 map loads (Hades II.log, 11-29), so the audit's bank-lifetime concern doesn't show in practice.
+- **Sound banks stay loaded:** the banks loaded through `rom.audio.load_bank` were never unloaded across ~40 map loads, so the audit's bank-lifetime concern is settled.

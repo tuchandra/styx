@@ -36,9 +36,9 @@ Runs Zagreus' Journey on the native Mac Steam build of Hades II, which has no He
 
 - Back up saves into `../save-backups/hades2-<timestamp>/` before any experiment that changes game files or loads modded content.
 - Never change game files while Hades II is running (`pgrep -x "Hades II"`).
-- Before reverting a stage, make sure the test profile's run checkpoint (`ProfileN_Temp.sav`, resumed on launch) isn't in a modded room. Either leave through a door into a vanilla room, or have the user pick pause → Undo Night.
+- Before leaving the mod uninstalled (`./install.sh revert` without a following `apply`), make sure the test profile's run checkpoint (`ProfileN_Temp.sav`, resumed on launch) isn't in a modded room. Either leave through a door into a vanilla room, or have the user pick pause → Undo Night. A revert → build → apply with no launch in between is safe.
 - Record every change to the game install in `README.md` (what `apply` does, or Safety and undo) with its undo step.
-- Undo paths: each stage's `./stageN.sh revert`, `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts + Game, deletes added files), or Steam → Verify integrity of game files.
+- Undo paths: `./install.sh revert`, `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts + Game, deletes added files), or Steam → Verify integrity of game files.
 - Vanilla `Content/Game/*.sjson` files are CRLF with no BOM (e.g. `MapGroups.sjson`). Check encodings on raw bytes (`file`, `xxd`): Python text mode silently turns CRLF into `\n`. When editing a vanilla file, keep its BOM and line endings and diff against the original afterwards.
 - `apply-mod.py` rewrites every file any patch touches (UTF-8, no BOM, LF), even for disabled patches, so a raw diff against `vanilla-backup/` shows ~28 changed files. Compare ignoring BOM/CRLF.
 - Disk space is limited (~62 GB free on 2026-11-28; the game installs are 24 GB). Hard-link game files rather than copy them.

@@ -4,22 +4,24 @@
 
 How we got here: [docs/history.md](docs/history.md).
 
-## Status (2026-11-28)
+## Status (2026-11-29)
 
 **Works: a full run, cleared (play-tested 2026-11-28):**
 - the main menu with the mod's logo, and the "installation successful" screen;
 - Tartarus, Asphodel, Elysium and Styx, with their minibosses, shops and bosses (Megaera, the Bone Hydra, Theseus and Asterius, Hades), then the surface ending with Persephone;
 - death back to the Crossroads;
 - Hades 1 voices, music (regions, shop, bosses) and Hades 1's original effects;
-- all English text, including the full dialogue.
+- all English text, including the full dialogue;
+- the Hades 1 keepsakes (SharedKeepsakePort): names, descriptions and icons.
 
 **Doesn't work yet:**
+- **Flashes and outlines on Hades 1 characters and enemies.** They're Bink-animated, and the Mac engine draws Bink objects with the plain video shader. So Hades 1 enemies have no white flash before an attack or when hit, and no elite outline. Hades II characters and Hades 1 sprites (urns) are fine.
 - **Tethers** (`rom.tethers.add`). Some Hades 1 enemies are tied to an anchor; here they roam free.
 - **The in-game mod settings overlay** (Hell2Modding's ImGui, "press Insert"). The launcher app sets them instead; see [Settings](#changing-the-mods-settings).
 - **Languages other than English.** They aren't tested.
 - **A few Zagreus voice lines are missing** (FMOD error 74 in the enginepatch log, `ZagreusField_*`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`, e.g. Melinoë and Odysseus) also log error 74, but they have no recording on PC either: the cue names only key the text.
 
-**Untested:** the launcher's start region and mod settings, other weapons and keepsakes in these regions, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
+**Untested:** the launcher's start region and mod settings, other weapons and keepsakes in these regions, the max-bond keepsake stickers, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
 
 ## Play
 
@@ -133,7 +135,7 @@ Three pieces stand in for Hell2Modding.
 |---|---|---|
 | Plugin loading, `rom.mods`, `_PLUGIN`, `rom.on_import` | The modloader | Works |
 | ModUtil, ENVY, ReLoad, Chalk, DemonDaemon, SJSON | Run unchanged under the modloader | Works |
-| `sjson.hook` (`on_sjson_read_as_string`) | Run offline; the results replace the vanilla files | Works |
+| `sjson.hook` (`on_sjson_read_as_string`) | Run offline; the results replace the vanilla files. Matched like Hell2Modding: a hook applies to every file whose path contains the hook's path | Works |
 | First-time setup (copies Hades 1 files) | Run offline; the copies become hard links in `Content` | Works |
 | `register_sjson_file`, `register_plugin_file` | Files placed in `Content`; the engine scans its folders | Works |
 | `load_package_overrides_set` (native `LoadPackage` hook) | enginepatch hooks the same function; the lists come from `package_overrides.tsv` (offline build) | Works |
@@ -146,7 +148,12 @@ Three pieces stand in for Hell2Modding.
 | `rom.audio.load_bank` | The modloader loads a package of the same name, which also loads `Audio/Desktop/<name>.bank` | Works |
 | FMOD `getEvent` hook (GUID events) | dyld `__interpose` in enginepatch | Works |
 | (Windows doesn't crash here) | enginepatch patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Works |
+| `print` replaced for the whole Lua state | The modloader sets `_G.print`, logged as `ModloaderLog_print_…` | Works |
 | `rom.tethers.add` | None; logged and skipped | **Missing** |
+| Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | None | **Missing** |
+| 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | None; Mac only outlines 3D models | **Missing** (unconfirmed on sprites) |
+| Thread frame allocator 200 KB → 20 MB | None | Not ported; no overflow seen |
+| `sStringsBuffer` / `sTempStringsBuffer` 8× | None | Not needed for English (3.7 of 7.3 MB) |
 | ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Not yet tested in-game |
 
 ## Changing the mod's settings
@@ -171,12 +178,11 @@ For reproducing on purpose what normal play shows only now and then. Create `~/L
 return { outlineEnemies = true, flashEnemies = true }
 ```
 
-- `outlineEnemies`: every enemy gets a magenta outline when it spawns (`AddOutline`).
-- `flashEnemies`: every enemy flashes white every 2 seconds (`Flash`).
+- `outlineEnemies`: every unit gets a magenta outline when it spawns (`AddOutline`). Units include breakables, NPCs and familiars, not only enemies.
+- `flashEnemies`: every unit flashes white every 2 seconds (`Flash`).
+- `explainItems = { "<WorldUpgrade name>", … }`: when the Cauldron opens, log whether each of those incantations' requirements passes (`ModloaderLog_debug_explain_…`). Note the Cauldron also reveals at most 3 new items per tab per night.
 
-- `explainItems = { "<WorldUpgrade name>", … }`: when the Cauldron opens, log whether each of those incantations' requirements passes (`ModloaderLog_debug_explain_…`), to see why one doesn't show up.
-
-The modloader reads the file at each enemy spawn and Cauldron opening, so a change applies from the next room. Delete the file to turn them off. The first use of each switch per enemy type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws. Compare Hades 1 enemies with Hades II ones (a vanilla run) to see whether outlines and flashes draw (README Next steps 1).
+The modloader reads the file at each unit spawn and each Cauldron opening, so edits apply while the game runs. Delete the file to turn everything off. The first use of each switch per unit type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws.
 
 **Inspecting the loaded game data offline:** `ZJ_PROBE=<file.lua>` runs a Lua snippet after the check pass loads the game and all plugins (it gets `print` as its argument). While the mod is installed, the game scripts carry our hook lines, so point `ZJ_SCRIPTS` at a folder of the originals (links to `Content/Scripts/*.lua`, overridden by `install/state/orig/Scripts/*.lua`):
 
@@ -186,19 +192,15 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **Audit findings to settle (2026-11-29; history, "Audit").** From reading Hell2Modding against the Mac binary:
-   - **To reproduce outlines and flashes:** the [debug switches](#debug-switches).
-   - **Outlines:** Hell2Modding's sprite outline hooks (`sprite_outline.cpp`) draw outlines on 2D things; Mac vanilla only outlines 3D models. Hades 1 elites may have no outline.
-   - **Flashes and outlines on Bink-animated things: confirmed missing** (2026-11-29, debug switches in Styx: the Hades 1 urns (sprites) and the raven (Hades II) flash, Cerberus (`Binks = { "Cerberus_HubIdle_Bink", … }`) neither flashes nor outlines). Hell2Modding's `bink_rendering.cpp` lets Bink drawables use the Flasher/Outline shader; Mac `DrawManager::DoDraw` always picks the Bink shader. So Hades 1 enemies have no pre-attack or hit flash and no elite outline. Fix in enginepatch; the Metal shader's Bink plane binding is unverified.
-   - **`rom.audio.load_bank` bank lifetime:** the modloader loads banks through `LoadPackages` (group 1); Hell2Modding uses the Base group. In practice they stayed loaded across ~40 map loads (2026-11-29), so low priority.
-   - **Thread frame allocator:** Hell2Modding raises it from 200 KB to 20 MB; enginepatch doesn't. Look for `ThreadBumpAllocator out of memory` in `Hades II.log`.
-   - **`sStringsBuffer`:** Hell2Modding enlarges it 8×; needed before other languages.
-2. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
-3. **Test the launcher's options in the game.** The Play button works, and the modloader reads the settings file. Still to try: "Next run starts in: Asphodel", and Goddess Mode.
-4. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
-5. **Other languages:** `ZJ_TEXT_LANGS="en fr …" ./install.sh apply`. Check the enginepatch log's string count; the table has room for 2,097,152.
-6. **Publish** (see below).
-7. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms.
+1. **Flashes and outlines on Bink-animated things** (Status, "Doesn't work yet"). Port Hell2Modding's `bink_rendering.cpp` into enginepatch: Mac `DrawManager::DoDraw` forces the Bink shader whenever a drawable has a movie and ignores its `mShader`. Whether the Metal flash/outline shader can sample the Bink planes is unverified. Check with the debug switches: Cerberus in Styx should flash and outline.
+2. **2D outlines** (`sprite_outline.cpp`). Hell2Modding replaces `AddOutline`/`RemoveOutline` so sprites get outlines; Mac vanilla stores the colour but only draws it for 3D models. First check with `outlineEnemies` whether a Hades 1 sprite (an urn) gets an outline.
+3. **Thread frame allocator.** Hell2Modding raises it from 200 KB to 20 MB. Watch `Hades II.log` for `ThreadBumpAllocator out of memory` in crowded rooms; port the two-immediate patch if it shows.
+4. **Tethers.** Port Hell2Modding's `tethers.cpp` (~800 lines of movement code) into the modloader as Lua. It can be tested offline first.
+5. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
+6. **Missing Zagreus voice lines** (FMOD error 74, `ZagreusField_*`): find out whether those events exist in any loaded bank.
+7. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
+8. **Publish** (see below).
+9. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -217,7 +219,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **The mod can't save files in the game.** The modloader drops writes, and the game restarts Lua on each return to the hub, so the mod re-reads its build-time cache files every time. Anything the mod records there at run time is lost. `install.sh build` therefore marks the "installation successful" screen as shown (`HasShownSuccessfulInstallScreen`); otherwise it opens on every return to the Training Grounds.
   - Audit (mod 1.3.1 and its dependencies): no other file write matters in play. The mod keeps story and progress in `GameState`, which the save holds. `hiddenConfig.sjson` changes only for install/uninstall results. `sjsonLoads.sjson` is the same on every load, and the build captures it. The `.cfg` changes only on install/uninstall or from the ImGui menu, which the Mac doesn't have. ModUtil and DemonDaemon write only debug logs and dumps.
 - **"Corrupted Save Data" usually means a Lua error during a load,** not a damaged save. We've seen two causes: a missing file read, and Lua out of memory. The failed load may rewrite the profile, so restore it from `../save-backups/`.
-- **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. Before `revert`, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. Data fixes don't reach a room that's already saved.
+- **Run checkpoints** (`ProfileN_Temp.sav`) keep their own copy of the room's data and resume on launch. A checkpoint in a modded room fails to load while the mod is reverted, so before leaving it reverted, leave the profile outside a modded room: in the Crossroads, or via pause → Undo Night. A revert → build → apply with no launch in between is safe. Data fixes don't reach a room that's already saved.
 - **A crash after taking damage loses the run** (vanilla Hades II's rule against reloading to undo damage):
   - At each room's start the game writes the checkpoint and sets `ProfileN.v.sav` to `SGB1 12 00 00 00 01`.
   - The first hit in the room sets the last byte to `00` (`DamageHero` → `InvalidateCheckpoint`). The "exits unlocked" save sets it back.
@@ -232,18 +234,19 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Fixed-size engine arrays.** `sgg::Obstacle::UpdateSortScore` walks an obstacle's attached obstacles with a 64-entry list on the stack and no bounds check. Hades 1's Asphodel islands attach more than that, so entering `X_Intro` overran the stack canary and macOS aborted the game (`__stack_chk_fail`) on the room's first frame. enginepatch raises the function's frame size, which gives the list 880 entries. Other engine code may have similar limits.
 - **`sample "Hades II" 2` shows where a hang is.** `lldb` can't attach (hardened runtime).
 - **Harmless log noise:**
-  - every package load also tries a same-named `.bank`, and a Metal shader file, so there are "Error opening file" lines for both;
+  - every package load also tries `Audio/Desktop/<name>.bank`, and every bank loaded through `rom.audio.load_bank` tries `Packages/1080p/<name>.pkg`, so there are "Error opening file" lines for whichever is missing;
+  - each modloader log line is itself a failed open (`ModloaderLog_…`);
   - `MarkerCallbackInternal … FMOD error 74` (Hell2Modding hides it);
   - `sStringsBuffer running low` (English uses 3.7 of 7.3 MB; the engine wants double the headroom).
 - **A map gets only its first matching MapGroup.** Other packages must come through `LoadPackages`.
 - **Profile loads rerun all scripts** in a fresh Lua state, so the mod loads twice per session, as under Hell2Modding. A run → Hub load keeps the Lua state, which is why the 150 MB Lua pool ran out there.
-- **Relative sjson hook paths still fire.** `rom.path.combine` skips non-string arguments, and GodsAPI, SharedKeepsakePort and the OST mod pass `rom.paths.Content` without calling it, so their hook paths are relative (`Game/Text/en/TraitText.en.sjson`). Hell2Modding applies a hook to every file whose full path *contains* the hook's path (`check_path` in `data.cpp`), so these fire on Windows. Until 2026-11-29 the build skipped them, which left the ported keepsakes without names, descriptions, sign-offs or icons. The build now matches the same way, in registration order.
+- **Relative sjson hook paths still fire.** `rom.path.combine` skips non-string arguments, and GodsAPI, SharedKeepsakePort and the OST mod pass `rom.paths.Content` without calling it, so their hook paths are relative (`Game/Text/en/TraitText.en.sjson`). Hell2Modding applies a hook to every file whose full path *contains* the hook's path (`check_path` in `data.cpp`), so these fire on Windows, and the build matches the same way, in registration order. Skipping them once left the ported keepsakes without text or icons.
 
-**Build checks** (`tools/offline.lua`; added 2026-11-29 after the keepsake text bug)
+**Build checks** (`tools/offline.lua`)
 - **Every difference from Hell2Modding needs a stated reason.** Modloader records each stub it stands in for, each dropped file write and each plugin file it doesn't place (`Modloader.skip`). The first use of each is logged as `skip …`, in game too. An offline pass fails on any skip that `tools/build_allowlist.lua` doesn't match. A new rule needs a reason that names the code that makes it true, or says "unverified".
 - **A hook that matches no file fails the build.** That's a hook that would never fire.
 - **The check pass looks for every keepsake's text and icon** (name, tray text, sign-offs, icon, max-friendship icons) in the files as installed. It covers the keepsake rack and every displayed trait a plugin adds. The engine shows a missing text as its raw Id and a missing icon as a blank slot, and logs nothing.
-- **In game:** `skip` lines in `Hades II.log` (`ModloaderLog_skip_…`) show which stubs play actually reaches.
+- **In game:** `skip` lines in `Hades II.log` (`ModloaderLog_skip_…`) show which stubs play actually reaches, plus files the mod couldn't find and installed files whose content the build didn't record (they read as empty).
 
 **Editing game files**
 - **The build's output lists are in no fixed order.** The mod builds some sjson lists (animations, obstacles, help text) by iterating Lua tables, so two builds differ in order but not content. Compare builds as data, ignoring list order (the native-LPeg check did this), not with `diff`.
@@ -256,21 +259,19 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Engine facts
 
-**Hell2Modding's other engine hooks** (reviewed 2026-11-28 against `../Hell2Modding` `a800697`). None of these needs porting now:
-- **Covered another way:**
-    - sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`): files placed in `Content`;
-  - string table and FMOD hooks: enginepatch;
-  - memory pools: engine options.
-- **Not needed for this mod:**
-  - Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`): Hell2Modding's own Lua shares the game's;
-  - ImGui and input hooks;
-  - 3D model remap and outline APIs (`DoDraw3D`, `thing_draw_outline`), which the mod doesn't call;
-  - hot-reload guards (`ReadAllAnimationData`, `LoadAllModelAndAnimationData`);
-  - analytics, freeze-detector and crash-reporter suppression;
-  - `IsContentFolderModified`.
-- **Ported:** `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, offset 0x110), and `LoadPackage` applies the override lists. Both are in enginepatch. I first misjudged `IsObscuring` as unneeded: one path null-checks a different pointer, another reads `pAnim` unchecked. That path crashed the game after the Asterius miniboss.
-- **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Presumably the Windows build overruns the same list without its stack check catching it. This is untested.
+**Hell2Modding's engine hooks** (`../Hell2Modding` `a800697`, each checked against the Mac binary on 2026-11-29):
+- **Ported to enginepatch:** the string-intern table; FMOD `getEvent` (we match the `event:` prefix, Hell2Modding uses `strstr`); `LoadPackage` override lists; `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, 0x110). Hell2Modding leaves the argument's own `pAnim` unchecked too.
+- **Covered another way:** sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`), by files placed in `Content`. Hell2Modding redirects plugin files by file name for `.pkg`, `.pkg_manifest`, `.gpk`, `.map_text`, `.thing_bin`, `.fsb`, `.bik` and `.bik_atlas`; placing them covers a superset. Memory pools, by engine options.
+- **Missing, needed:** `bink_rendering` and `sprite_outline` (Next steps 1–2).
+- **Missing, not needed yet:** the thread frame allocator (Next steps 3); `sStringsBuffer` (Next steps 7); zh-TW line-break hooks.
+- **Not needed for this mod:** Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`), which serialise Hell2Modding's cross-thread Lua callbacks; ImGui and input; 3D model remap (`DoDraw3D`) and vertex/index pool sizes (the mod ships no `.gpk`); hot-reload guards; analytics, freeze-detector and crash-reporter suppression; `IsContentFolderModified` (not in the Mac binary).
+- **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Its 128-slot visited set has the same kind of limit: a node visited after the 128th with an attached child would loop forever. Flat trees of up to 880 nodes are fine.
 
+**Settled (audit of 2026-11-29; not issues):**
+- **Sound bank lifetime.** `rom.audio.load_bank` goes through `LoadPackages` (group 1, which map changes unload), where Hell2Modding uses the Base group. In play, the banks stayed loaded across ~40 map loads.
+- **Modloader `rom.*` differences** with no effect on the mod or its dependencies: `rom.mods[guid]` set before a plugin's `main.lua` runs; one shared plugin env; `rom.paths.GameInstall` (unused with an explicit Hades path); `rom.path.exists` false for folders (only uninstall asks); `load_package_overrides_set` replaces where Hell2Modding appends; Main.lua's chunk keeps the raw `_G` (no ModUtil override is looked up there).
+- **Build differences** with no effect today: the build reads a hooked file's output where Windows `io` reads the original (no hooked file is read); Hades 1 files decoded offline keep CRLF; the check pass runs without the Lovely patches.
+- **Verified equal to Hell2Modding:** plugin load order, hook timing and order, the Saves audit, `IsObscuring`, `LoadPackage`, FMOD `getEvent`, string intern, memory pools.
 
 - **The game's Lua** is 5.2 with the full `debug` library, `load`, `loadfile` (absolute paths), `coroutine` and `bit32`. It has no `io`, `os`, `require` or `package`. ENVY builds `setfenv`/`getfenv` from `debug`.
 - **The string-intern table** (`sgg::HashGuid::StringIntern`) uses linear probing: 262,144 slots over a 12 MB buffer. A full table loops forever; a full buffer logs an error. Vanilla fills 89% at the menu. The mod needs ~285,000 slots during a run.
@@ -292,7 +293,6 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Save backups.** `./install.sh apply` copies the saves to `../save-backups/hades2-<timestamp>-pre-install/`. The oldest backup, from before any of this work, is `hades2-20261127-213540` (saves plus Steam userdata). To restore one: quit the game, then copy its `Hades II/` folder back into `~/Library/Application Support/Supergiant Games/`.
 - **Launcher backups.** Every Play copies the saves to `../save-backups/hades2-<timestamp>-launcher/` (~10 MB each). It keeps the newest 20 of those and deletes older ones; it never touches other backups.
 - **Undo paths:** `./install.sh revert`; `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
-- **Stages 1–6** (earlier experiments) were deleted on 2026-11-28; they're in git history before commit "Remove stages 1–6".
 
 ## Publishing
 
@@ -315,7 +315,8 @@ The repo contains only our code: the modloader, the build and install scripts, a
 | `tools/test_launcher_settings.lua` | Offline check of the modloader's settings overlay and start region |
 | `install.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
 | `modloader/modloader.lua` | The modloader, the Lua side of Hell2Modding |
-| `tools/offline.lua` | The offline `install`, `runtime` and `check` passes |
+| `tools/offline.lua` | The offline `install`, `runtime` and `check` passes; `ZJ_PROBE`/`ZJ_SCRIPTS` (Debug switches) |
+| `tools/build_allowlist.lua` | The stated reason for every difference from Hell2Modding the build accepts (Build checks) |
 | `tools/build_modloader.py` | Builds the modloader folder: plugins, recorded files, indexes |
 | `tools/place_files.py` | Hard-links or replaces files in `Content`, and reverts them |
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
