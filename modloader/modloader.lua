@@ -709,6 +709,52 @@ function S.wrapSetupUnit()
 	SetupUnit = S.setupUnitWrapper
 end
 
+-- debug.lua explainItems = { "<WorldUpgrade name>", … }: when the Cauldron opens, log each of the item's
+-- GameStateRequirements as pass or fail, to see why an incantation doesn't show up.
+local function describeRequirement( req )
+	local parts = {}
+	for _, key in ipairs( { "Path", "PathTrue", "PathFalse", "PathFromArgs" } ) do
+		if type( req[key] ) == "table" then table.insert( parts, key .. "=" .. table.concat( req[key], "." ) ) end
+	end
+	for _, key in ipairs( { "HasAll", "HasAny", "HasNone" } ) do
+		if type( req[key] ) == "table" then table.insert( parts, key .. "=" .. table.concat( req[key], "," ) ) end
+	end
+	if req.CountOf ~= nil then table.insert( parts, "CountOf(" .. #req.CountOf .. " names)" ) end
+	if req.Comparison ~= nil then table.insert( parts, tostring( req.Comparison ) .. tostring( req.Value ) ) end
+	if req.OrRequirements ~= nil then table.insert( parts, "OrRequirements" ) end
+	return table.concat( parts, " " )
+end
+function S.explainItems( names )
+	for _, name in ipairs( names ) do
+		local data = WorldUpgradeData ~= nil and WorldUpgradeData[name]
+		if data == nil then
+			S.log( "debug explain:", name, "no WorldUpgradeData" )
+		else
+			local added = GameState ~= nil and GameState.WorldUpgradesAdded and GameState.WorldUpgradesAdded[name]
+			S.log( "debug explain:", name, "added", tostring( added ), "all", tostring( IsGameStateEligible( data, data.GameStateRequirements or {} ) ) )
+			for i, req in ipairs( data.GameStateRequirements or {} ) do
+				local ok = IsGameStateEligible( data, { req } )
+				S.log( "debug explain:", name, "#" .. i, ok and "pass" or "FAIL", describeRequirement( req ) )
+			end
+		end
+	end
+end
+function S.wrapGhostAdmin()
+	if OpenGhostAdminScreen == nil or OpenGhostAdminScreen == S.ghostAdminWrapper then
+		return
+	end
+	local base = OpenGhostAdminScreen
+	S.ghostAdminWrapper = function( ... )
+		local names = S.readDebug().explainItems
+		if type( names ) == "table" then
+			local ok, err = pcall( S.explainItems, names )
+			if not ok then S.log( "debug explain failed:", tostring( err ) ) end
+		end
+		return base( ... )
+	end
+	OpenGhostAdminScreen = S.ghostAdminWrapper
+end
+
 function S.PostImport( name )
 	if name == "RoomLogic.lua" then
 		-- Most plugin work (ModUtil's once_loaded.game) runs now; start it with no garbage (docs/history.md, stage 7: memory cap).
@@ -729,6 +775,7 @@ function S.PostImport( name )
 		S.installPackageHooks()
 		S.wrapStartNewRun()
 		S.wrapSetupUnit()
+		S.wrapGhostAdmin()
 		if not S.canEmit then
 			S.flushLog()
 		end

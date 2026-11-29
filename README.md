@@ -174,7 +174,15 @@ return { outlineEnemies = true, flashEnemies = true }
 - `outlineEnemies`: every enemy gets a magenta outline when it spawns (`AddOutline`).
 - `flashEnemies`: every enemy flashes white every 2 seconds (`Flash`).
 
-The modloader reads the file at each enemy spawn, so a change applies from the next room. Delete the file to turn them off. The first use of each switch per enemy type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws. Compare Hades 1 enemies with Hades II ones (a vanilla run) to see whether outlines and flashes draw (README Next steps 1).
+- `explainItems = { "<WorldUpgrade name>", … }`: when the Cauldron opens, log whether each of those incantations' requirements passes (`ModloaderLog_debug_explain_…`), to see why one doesn't show up.
+
+The modloader reads the file at each enemy spawn and Cauldron opening, so a change applies from the next room. Delete the file to turn them off. The first use of each switch per enemy type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws. Compare Hades 1 enemies with Hades II ones (a vanilla run) to see whether outlines and flashes draw (README Next steps 1).
+
+**Inspecting the loaded game data offline:** `ZJ_PROBE=<file.lua>` runs a Lua snippet after the check pass loads the game and all plugins (it gets `print` as its argument). While the mod is installed, the game scripts carry our hook lines, so point `ZJ_SCRIPTS` at a folder of the originals (links to `Content/Scripts/*.lua`, overridden by `install/state/orig/Scripts/*.lua`):
+
+```
+ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua check "<Content>/Scripts/Modloader" install/build/Modloader install/build/staging "<Hades 1 Resources>"
+```
 
 ## Next steps
 

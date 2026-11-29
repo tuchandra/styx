@@ -166,7 +166,8 @@ ModloaderEmit = function( msg ) realPrint( "modloader | " .. msg ) end
 
 -- The game's own Lua runs for real (Main.lua, RoomLogic.lua and everything they Import), so plugins see the real
 -- game data. Engine natives are stubbed: every capitalised name the scripts call but never define.
-local SCRIPTS = CONTENT .. "/Scripts"
+-- ZJ_SCRIPTS: read the game scripts from elsewhere (e.g. vanilla copies while the mod is installed) for ZJ_PROBE runs.
+local SCRIPTS = realOs.getenv( "ZJ_SCRIPTS" ) or ( CONTENT .. "/Scripts" )
 local natives = {}
 do
 	local defined, called = {}, {}
@@ -523,6 +524,13 @@ if mode == "install" then
 		realOs.clock() - started ) )
 elseif mode == "check" then
 	loadGame()
+	-- ZJ_PROBE=<file.lua>: run a snippet against the loaded game data (TraitData, ScreenData, …) for debugging.
+	local probe = realOs.getenv( "ZJ_PROBE" )
+	if probe ~= nil and probe ~= "" then
+		local chunk = assert( realLoadfile( probe ) )
+		local ok, err = xpcall( chunk, debug.traceback, realPrint )
+		if not ok then realPrint( "probe failed: " .. tostring( err ) ) end
+	end
 	-- Every keepsake the rack shows, and every displayed trait a plugin adds, must have its text and icon installed.
 	-- The engine shows a missing text as its raw Id and a missing icon as a blank slot, with no log line (README
 	-- Pitfalls, "Build checks"). The installed view: vanilla files, with placements.tsv's replacements and additions.
