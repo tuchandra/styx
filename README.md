@@ -11,14 +11,14 @@ How we got here: [docs/history.md](docs/history.md).
 - Tartarus, Asphodel, Elysium and Styx, with their minibosses, shops and bosses (Megaera, the Bone Hydra, Theseus and Asterius, Hades), then the surface ending with Persephone;
 - death back to the Crossroads;
 - Hades 1 voices, music (regions, shop, bosses) and Hades 1's original effects;
-- all English text, including the full dialogue;
+- all English text, including the full dialogue; the mod's text in all 15 languages reaches the main menu (2026-11-29; other languages not yet played);
 - the Hades 1 keepsakes (SharedKeepsakePort): names, descriptions and icons;
 - (play-tested 11-29) tethers: the Bone Hydra's necks stay attached, and break apart when a head dies;
 - (play-tested 11-29) the white flash on Hades 1 enemies, and outlines on sprites and Bink-animated enemies.
 
 **Replaced:** the in-game mod settings overlay (Hell2Modding's ImGui, "press Insert"). The launcher app sets the same settings; see [Settings](#changing-the-mods-settings).
 
-**Doesn't work yet:** languages other than English. They aren't tested, and may need a larger text buffer (Next steps).
+**Doesn't work yet:** under Traditional Chinese (zh-TW), the mod's untranslated English text can overflow its text boxes: the zh-TW line-break rules forbid breaking at a space. Hell2Modding hooks `CanStartLine`/`CanEndLine`; on Mac those are inlined into text layout (Next steps).
 
 **Same as on Windows (not port issues):** `ZagreusField_3936` ("I do not appreciate that!", Hydra fight) logs FMOD error 74: it isn't in Hades II's Zagreus voice bank, the mod's banks, or the mod's list of usable Zagreus lines (`ZagreusFieldVoicelines.lua`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`) also log error 74; they have no recording on PC either, the cue names only key the text.
 
@@ -157,7 +157,8 @@ Three pieces stand in for Hell2Modding.
 | Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | enginepatch: the engine's YRB flasher effects, and its unused `OutlineBink` shader in the editor-only outline slot (Engine facts) | Works (play-tested) |
 | 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Works (play-tested) |
 | Thread frame allocator 200 KB → 20 MB | enginepatch, the same two constants in `ThreadBumpAllocator`'s constructor | Works |
-| `sStringsBuffer` / `sTempStringsBuffer` 8× | None | Not needed for English (3.7 of 7.3 MB) |
+| `sStringsBuffer` / `sTempStringsBuffer` 8× | enginepatch replaces the two functions that write into them, on 56 MB and 2 MB buffers | Works (all languages to the menu; Russian needs 99% of the original) |
+| zh-TW line breaks and Latin line spacing | None (inlined on Mac) | **Missing** |
 | ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Untested in game (Next steps) |
 
 ## Changing the mod's settings
@@ -205,7 +206,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 1. **In a normal run, check the two unseen cases:** an elite enemy's yellow outline (elites are the armoured variants, with a yellow armour bar; the outline path itself is confirmed with `outlineEnemies`), and the crystals around crystal enemies in Asphodel (elastic tethers, a different solver path from the Hydra's chains; the log shows `tethers.add(…, elasticity N…)`).
 2. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
-3. **Other languages:** first enlarge `sStringsBuffer` in enginepatch, as Hell2Modding does (English fits; others may not). Then `ZJ_TEXT_LANGS="en fr …" ./install.sh apply` and check the enginepatch log's string count; the table has room for 2,097,152.
+3. **Other languages in play:** all 15 reach the main menu (`tools/launch.sh start replace <log> /Language=fr` sets the language for one launch without saving it). Not yet seen: a run in another language. zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
 4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
 5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
@@ -244,7 +245,6 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
   - every package load also tries `Audio/Desktop/<name>.bank`, and every bank loaded through `rom.audio.load_bank` tries `Packages/1080p/<name>.pkg`, so there are "Error opening file" lines for whichever is missing;
   - each modloader log line is itself a failed open (`ModloaderLog_…`);
   - `MarkerCallbackInternal … FMOD error 74` (Hell2Modding hides it);
-  - `sStringsBuffer running low` (English uses 3.7 of 7.3 MB; the engine wants double the headroom).
 - **A map gets only its first matching MapGroup.** Other packages must come through `LoadPackages`.
 - **Profile loads rerun all scripts** in a fresh Lua state, so the mod loads twice per session, as under Hell2Modding. A run → Hub load keeps the Lua state, which is why the 150 MB Lua pool ran out there.
 - **Relative sjson hook paths still fire.** `rom.path.combine` skips non-string arguments, and GodsAPI, SharedKeepsakePort and the OST mod pass `rom.paths.Content` without calling it, so their hook paths are relative (`Game/Text/en/TraitText.en.sjson`). Hell2Modding applies a hook to every file whose full path *contains* the hook's path (`check_path` in `data.cpp`), so these fire on Windows, and the build matches the same way, in registration order. Skipping them once left the ported keepsakes without text or icons.
@@ -271,7 +271,8 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Ported to enginepatch:** the string-intern table; FMOD `getEvent` (we match the `event:` prefix, Hell2Modding uses `strstr`); `LoadPackage` override lists; `Obstacle::IsObscuring` returns false for an obstacle with no animation (`pAnim`, 0x110; Hell2Modding leaves the argument's own `pAnim` unchecked too); the thread frame allocator size (the Mac constructor ignores its argument and loads 200 KB twice, for the allocation and the capacity; both become 20 MB); tethers (below).
 - **Covered another way:** sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`), by files placed in `Content`. Hell2Modding redirects plugin files by file name for `.pkg`, `.pkg_manifest`, `.gpk`, `.map_text`, `.thing_bin`, `.fsb`, `.bik` and `.bik_atlas`; placing them covers a superset. Memory pools, by engine options.
 - **Ported differently:** `bink_rendering` and `sprite_outline` (see "Rendering" below).
-- **Missing, not needed yet:** `sStringsBuffer` (Next steps 3); zh-TW line-break hooks.
+- **Ported:** `sStringsBuffer`/`sTempStringsBuffer` (see "Text" below).
+- **Missing:** zh-TW line-break and line-spacing hooks (Next steps 3).
 - **Not needed for this mod:** Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`), which serialise Hell2Modding's cross-thread Lua callbacks; ImGui and input; 3D model remap (`DoDraw3D`) and vertex/index pool sizes (the mod ships no `.gpk`); hot-reload guards; analytics, freeze-detector and crash-reporter suppression; `IsContentFolderModified` (not in the Mac binary).
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Its 128-slot visited set has the same kind of limit: a node visited after the 128th with an attached child would loop forever. Flat trees of up to 880 nodes are fine.
 
@@ -283,6 +284,11 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **`OutlineSystem::Add`** exists on Mac but is specialised for its one caller (duration 0), so enginepatch builds requests itself, like Hell2Modding.
 
 **Tethers:** the same solver as `tethers.cpp`, run from the same engine functions (`PhysicsSystem::UpdateThing` and `OfInterest`, `Unit::ApplyShift`, `World::Reset`). `Thing::ShiftLocation` is inlined away on Mac, so enginepatch calls `SetLocation(mLocation + delta)`. `OfInterest`'s 4th instruction is a branch, so enginepatch replaces it with a copy plus the tether check instead of a trampoline. The Thing and PhysicsComponent offsets match Windows (id +0x48, Z +0x54, location +0x70, physics +0xb8; velocity +0x48); `tethers.add` refuses a thing whose +0x48 isn't its id.
+
+**Text:**
+- Every loaded text string is copied into `sgg::sStringsBuffer` (7 MB in `.bss`), or the 256 KB `sTempStringsBuffer` while the "use temp" flag is set. Only `CopyToStringsBuffer` and `CleanupAndCopyVerbatimString` write there; `GameDataManager::ReadTextData` only resets the lengths and the flag. enginepatch replaces both functions (same logic, own buffers), after checking at startup that both versions give the same output on sample strings.
+- Mod text per language at the menu (bytes of the original 7 MB): en 3.69 MB, zh-TW and tr 3.8, it/zh-CN/es/pt-BR 4.8–4.9, de/ko/pl/uk 5.3–5.4, fr 5.58, ja 5.76, el 6.11, ru 7.28 (99%). zh-TW, tr, uk and el have fewer mod text files (33 vs 44), so some of their text is English.
+- `/Language=<id>` on the command line sets the language for that launch; it isn't saved to `GlobalSettingsmacOS.sjson`.
 
 **Settled (audit of 2026-11-29; not issues):**
 - **Sound bank lifetime.** `rom.audio.load_bank` goes through `LoadPackages` (group 1, which map changes unload), where Hell2Modding uses the Base group. In play, the banks stayed loaded across ~40 map loads.
@@ -341,7 +347,7 @@ The repo contains only our code: the modloader, the build and install scripts, a
 | `tools/place_files.py` | Hard-links or replaces files in `Content`, and reverts them |
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
-| `enginepatch/enginepatch.c` | The enginepatch dylib. Its environment variables are listed at the top of the file (and under Debug switches) |
+| `enginepatch/enginepatch.c` | The enginepatch dylib (string table, text buffers, FMOD, package overrides, rendering, tethers, crash fixes). Its environment variables are listed at the top of the file (and under Debug switches) |
 | `deps.sh` | Every pinned input: Thunderstore packages (with SHA-256), mod and LuLPeg commits, Lua/LPeg downloads, the Hades II build ID |
 | `tools/check.sh` | Checks that everything the build needs is present and at the pinned version; `--quiet` prints only problems |
 | `tools/fetch_deps.sh` | Downloads the Thunderstore packages, checksum-verified |

@@ -112,3 +112,9 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **`startRoom` and the modded-run flag.** The first version passed `args.RoomName`, which skips `ChooseStartingRoom`; the mod marks a run as modded there (`ModsNikkelMHadesBiomesIsModdedRun`), so in the Hydra test dead heads kept their necks (the mod's `KillPresentation` wrap checks the flag). Now the run goes through `ChooseStartingRoom` and its `CreateRoom` call gets the chosen room.
 - **Outlines play-tested.** With `outlineEnemies`, the Hydra's Bink-animated heads drew magenta outlines: the log showed the 2D outline requests and the first `mShader 2` Bink draw through `OutlineBink`. With `startRoom` fixed, the necks broke apart on a head's death and the region timer counted down.
 - **Missing Zagreus line settled.** The only Zagreus cue logging FMOD error 74, `ZagreusField_3936`, is in Hades 1's `VO.fsb` but not in Hades II's `ZagreusField` bank, the mod's banks, or the mod's own list of playable Zagreus lines, so it's silent on Windows too.
+
+## Languages (11-29)
+
+- **Text buffers.** Hell2Modding moves `sStringsBuffer`/`sTempStringsBuffer` to 8x allocations by patching every instruction that loads their address. On Mac only `CopyToStringsBuffer` and `CleanupAndCopyVerbatimString` touch them (both static), so enginepatch replaces the two functions; a startup self-test runs the engine's versions and ours on sample strings first. English text use came out byte-identical (3,692,504).
+- **All 15 languages** reached the main menu with `/Language=<id>` (no saved setting changed). Russian needs 7.28 MB, 99% of the original buffer; everything else is under 84%. `install.sh` now installs every language's text by default.
+- **zh-TW line breaks** (Hell2Modding's `CanStartLine`/`CanEndLine` hooks) are inlined on Mac; left as a next step.
