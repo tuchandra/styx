@@ -83,3 +83,13 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **Setup scripts.** `deps.sh` pins every input; `install.sh` reads its plugin list from there.
   - `tools/fetch_deps.sh` downloads the Thunderstore packages, checksum-verified. Into an empty folder it produced folders identical to the ones in use, and it refused a wrong checksum.
   - `tools/check.sh` checks the whole setup. `install.sh build` runs it first.
+
+## Audit of "never happens" claims (11-29)
+
+- **Ported keepsakes showed raw Ids** (e.g. `zannc-SharedKeepsakePort-PerfectClearDamageBonusKeepsake`, "Asset has no description", `Signoffzannc-…`) and blank icons. Seen for Thanatos and Achilles.
+  - Cause: the build skipped sjson hooks with relative paths. The reasoning had two steps. Step 1 was checked: `rom.path.combine` with an uncalled `rom.paths.Content` gives a relative path. Step 2 was never checked: "so it never matches on Windows". Hell2Modding's `check_path` is a substring match, so they fire there.
+  - What it lost: `TraitText.en` (keepsake text), `GUI_Boons_VFX` (icons), `HelpText.en` (SharedKeepsakePort's combat popups), and the OST mod's `HelpText` in every language.
+  - Same pattern as the `IsObscuring` crash: an unverified "isn't needed".
+- **Fix:** the build now applies hooks with Hell2Modding's substring match, in registration order.
+- **Build checks added** (README Pitfalls, "Build checks"): every skip needs a stated reason in `tools/build_allowlist.lua`; a hook that matches no file fails; keepsake text and icons are checked in the installed files.
+- An audit of the other such claims (engine hooks, the modloader's `rom.*` functions, the build) is running.

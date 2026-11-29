@@ -209,7 +209,13 @@ The build's values (all defaults) are in `Content/Scripts/Modloader/config_value
   - `sStringsBuffer running low` (English uses 3.7 of 7.3 MB; the engine wants double the headroom).
 - **A map gets only its first matching MapGroup.** Other packages must come through `LoadPackages`.
 - **Profile loads rerun all scripts** in a fresh Lua state, so the mod loads twice per session, as under Hell2Modding. A run → Hub load keeps the Lua state, which is why the 150 MB Lua pool ran out there.
-- **Copied Hell2Modding quirk:** `rom.path.combine` skips non-string arguments. GodsAPI and the OST mod pass `rom.paths.Content` without calling it, so a couple of their hooks never fire, on Windows too.
+- **Relative sjson hook paths still fire.** `rom.path.combine` skips non-string arguments, and GodsAPI, SharedKeepsakePort and the OST mod pass `rom.paths.Content` without calling it, so their hook paths are relative (`Game/Text/en/TraitText.en.sjson`). Hell2Modding applies a hook to every file whose full path *contains* the hook's path (`check_path` in `data.cpp`), so these fire on Windows. Until 2026-11-29 the build skipped them, which left the ported keepsakes without names, descriptions, sign-offs or icons. The build now matches the same way, in registration order.
+
+**Build checks** (`tools/offline.lua`; added 2026-11-29 after the keepsake text bug)
+- **Every difference from Hell2Modding needs a stated reason.** Modloader records each stub it stands in for, each dropped file write and each plugin file it doesn't place (`Modloader.skip`). The first use of each is logged as `skip …`, in game too. An offline pass fails on any skip that `tools/build_allowlist.lua` doesn't match. A new rule needs a reason that names the code that makes it true, or says "unverified".
+- **A hook that matches no file fails the build.** That's a hook that would never fire.
+- **The check pass looks for every keepsake's text and icon** (name, tray text, sign-offs, icon, max-friendship icons) in the files as installed. It covers the keepsake rack and every displayed trait a plugin adds. The engine shows a missing text as its raw Id and a missing icon as a blank slot, and logs nothing.
+- **In game:** `skip` lines in `Hades II.log` (`ModloaderLog_skip_…`) show which stubs play actually reaches.
 
 **Editing game files**
 - **The build's output lists are in no fixed order.** The mod builds some sjson lists (animations, obstacles, help text) by iterating Lua tables, so two builds differ in order but not content. Compare builds as data, ignoring list order (the native-LPeg check did this), not with `diff`.
