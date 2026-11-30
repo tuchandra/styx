@@ -11,7 +11,7 @@ How we got here: [docs/history.md](docs/history.md).
 - Tartarus, Asphodel, Elysium and Styx, with their minibosses, shops and bosses (Megaera, the Bone Hydra, Theseus and Asterius, Hades), then the surface ending with Persephone;
 - death back to the Crossroads;
 - Hades 1 voices, music (regions, shop, bosses) and Hades 1's original effects;
-- all English text, including the full dialogue; the mod's text in all 15 languages reaches the main menu (2026-11-29; other languages not yet played);
+- all English text, including the full dialogue; the mod's text in all 15 languages reaches the main menu, and a profile loaded in French showed French menus (2026-11-29);
 - the Hades 1 keepsakes (SharedKeepsakePort): names, descriptions and icons;
 - (play-tested 11-29) tethers: the Bone Hydra's necks stay attached, and break apart when a head dies;
 - (play-tested 11-29) the white flash on Hades 1 enemies, and outlines on sprites and Bink-animated enemies.
@@ -157,7 +157,7 @@ Three pieces stand in for Hell2Modding.
 | Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | enginepatch: the engine's YRB flasher effects, and its unused `OutlineBink` shader in the editor-only outline slot (Engine facts) | Works (play-tested) |
 | 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Works (play-tested) |
 | Thread frame allocator 200 KB → 20 MB | enginepatch, the same two constants in `ThreadBumpAllocator`'s constructor | Works |
-| `sStringsBuffer` / `sTempStringsBuffer` 8× | enginepatch replaces the two functions that write into them, on 56 MB and 2 MB buffers | Works (all languages to the menu; Russian needs 99% of the original) |
+| `sStringsBuffer` / `sTempStringsBuffer` 8× | enginepatch replaces the two functions that write into them, on 56 MB and 2 MB buffers | Works (all languages to the menu, French profile load seen; Russian needs 99% of the original) |
 | zh-TW line breaks and Latin line spacing | None (inlined on Mac) | **Missing** |
 | ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Untested in game (Next steps) |
 
@@ -206,7 +206,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 1. **In a normal run, check the two unseen cases:** an elite enemy's yellow outline (elites are the armoured variants, with a yellow armour bar; the outline path itself is confirmed with `outlineEnemies`), and the crystals around crystal enemies in Asphodel (elastic tethers, a different solver path from the Hydra's chains; the log shows `tethers.add(…, elasticity N…)`).
 2. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
-3. **Other languages in play:** all 15 reach the main menu (`tools/launch.sh start replace <log> /Language=fr` sets the language for one launch without saving it). Not yet seen: a run in another language. zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
+3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr` sets the language for one launch without saving it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
 4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
 5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
