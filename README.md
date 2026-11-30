@@ -202,7 +202,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **Crystal tethers, by eye:** the crystals around crystal enemies (Asphodel's heavy ranged and healer types) use elastic tethers, a different solver path from the Hydra's chains. Both play logs of 2026-11-29 show them being added (`tethers.add(…, distance 50, …, elasticity 1000…)`); still to confirm that the crystals trail and spring after their owner rather than sitting still or flying off.
+1. **Crystal tethers, by eye:** the three small crystals floating around a Brimstone (Tartarus's slow laser-firing crystal enemy; also Dire Brimstone and the Doomstone miniboss) use elastic tethers, a different solver path from the Hydra's chains. Both play logs of 2026-11-29 show them being added (`tethers.add(…, distance 50, …, elasticity 1000…)`); still to confirm that the crystals stay about one body-width from it, jolt when it's hit, and fly up and drop when it dies, rather than staying put or drifting away.
 2. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
 3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr`; see Pitfalls: the game saves it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
 4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
