@@ -119,3 +119,7 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **All 15 languages** reached the main menu with `/Language=<id>` (no saved setting changed). Russian needs 7.28 MB, 99% of the original buffer; everything else is under 84%. `install.sh` now installs every language's text by default.
 - **zh-TW line breaks** (Hell2Modding's `CanStartLine`/`CanEndLine` hooks) are inlined on Mac; left as a next step.
 - **French in play:** the user loaded their profile with `/Language=fr`; the menus showed French. Profiles aren't tied to a language (no language entry in the profile or settings files).
+
+## Start region removed (11-29)
+
+- The launcher's "Next run starts in" (added for testing; the mod has no such option) is gone. `debug.lua` `startRoom` with `heroHealth`/`heroMana` covers the same need and lands in a chosen room.

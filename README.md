@@ -22,13 +22,12 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Same as on Windows (not port issues):** `ZagreusField_3936` ("I do not appreciate that!", Hydra fight) logs FMOD error 74: it isn't in Hades II's Zagreus voice bank, the mod's banks, or the mod's list of usable Zagreus lines (`ZagreusFieldVoicelines.lua`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`) also log error 74; they have no recording on PC either, the cue names only key the text.
 
-**Untested:** the launcher's start region and mod settings, other weapons and keepsakes in these regions, the max-bond keepsake stickers, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
+**Untested:** the launcher's mod settings, other weapons and keepsakes in these regions, the max-bond keepsake stickers, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
 
 ## Play
 
 **With the launcher app:** `launcher/build.sh` once (or after changing it), then `open launcher/ZJLauncher.app`. Keep the app inside this repo: it finds the scripts by walking up from its own location.
 - **Play** backs up the saves, then runs `play.sh`. **Close game** runs `tools/launch.sh quit`.
-- **Next run starts in** Tartarus, Asphodel, Elysium or Styx (see [Settings](#changing-the-mods-settings)).
 - **Mod settings**: the toggles from the mod's config.
 - **Install**: build and install, rebuild and reinstall, or remove (`install.sh`). The output appears in the log box.
 
@@ -172,7 +171,6 @@ The settings are the ones in `../Hades-II-HadesBiomes/src/config.lua`:
 
 The build's values (all defaults) are in `Content/Scripts/Modloader/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `install.sh apply` puts its path in `ModloaderSettings` on the `Main.lua` hook line.
 - **Mod settings** in it override `config_values.lua` when the plugins load, so they take effect at the next launch. They're all read by the mod's Lua at runtime, so no rebuild is needed. The launcher leaves out the debugging section and the fresh-file speedrun option (it can break a real save's progression).
-- **`startRegion`** is read at every run start. The modloader wraps `StartNewRun`: when the mod's Crossroads door starts a run (`StartingBiome = "Tartarus"`, no room name or bounty), it switches `StartingBiome` and marks the earlier regions as reached (`EnteredBiomes`, `BiomesReached`). This is how the mod's own debug region trials do it (`BountyData.lua`, `…BasePackageBountyBiome*`). The run starts with no boons. Vanilla runs, bounties and the fresh-file run aren't touched.
 - Offline check: `~/.local/lua52/bin/lua tools/test_launcher_settings.lua <scratch dir>`.
 
 ## Debug switches
@@ -185,7 +183,7 @@ return { outlineEnemies = true, flashEnemies = true }
 
 - `outlineEnemies`: every unit gets a magenta outline when it spawns (`AddOutline`). Units include breakables, NPCs and familiars, not only enemies.
 - `flashEnemies`: every unit flashes white every 2 seconds (`Flash`).
-- `startRoom = "X_Boss01"`: the next run from the Crossroads door starts in that room, with the earlier regions marked as reached and no boons. For testing one fight without a full run. Boss rooms: `A_Boss01` (Megaera), `X_Boss01` (Bone Hydra), `Y_Boss01` (Theseus and Asterius), `D_Boss01` (Hades); the rooms before the first three are `A_PreBoss01`, `X_PreBoss01`, `Y_PreBoss01`. The region time limit vow (if on) gets its usual time, which only a region's first room grants. Remove it afterwards, or every run starts there.
+- `startRoom = "X_Boss01"`: the next run from the Crossroads door starts in that room, with the earlier regions marked as reached and no boons. The modloader wraps `StartNewRun`: only the mod's door run (`StartingBiome = "Tartarus"`, no room name or bounty) is changed, by setting `StartingBiome` and `RunOverrides` (`EnteredBiomes`, `BiomesReached`) as the mod's own debug region trials do (`BountyData.lua`, `…BasePackageBountyBiome*`). Read at every run start, so it can change while the game runs. For testing one fight without a full run. Boss rooms: `A_Boss01` (Megaera), `X_Boss01` (Bone Hydra), `Y_Boss01` (Theseus and Asterius), `D_Boss01` (Hades); the rooms before the first three are `A_PreBoss01`, `X_PreBoss01`, `Y_PreBoss01`. The region time limit vow (if on) gets its usual time, which only a region's first room grants. Remove it afterwards, or every run starts there.
 - `heroHealth = 1000, heroMana = 1000`: at every run start, Melinoë's max life and magic go up to those values (full), through the same hidden traits a max-life or max-magic reward adds. With `startRoom`, a boss can be fought without boons.
 - `explainItems = { "<WorldUpgrade name>", … }`: when the Cauldron opens, log whether each of those incantations' requirements passes (`ModloaderLog_debug_explain_…`). Note the Cauldron also reveals at most 3 new items per tab per night.
 
@@ -205,7 +203,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 ## Next steps
 
 1. **In a normal run, check the two unseen cases:** an elite enemy's yellow outline (elites are the armoured variants, with a yellow armour bar; the outline path itself is confirmed with `outlineEnemies`), and the crystals around crystal enemies in Asphodel (elastic tethers, a different solver path from the Hydra's chains; the log shows `tethers.add(…, elasticity N…)`).
-2. **Test the launcher's options in the game:** "Next run starts in: Asphodel", and Goddess Mode.
+2. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
 3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr` sets the language for one launch without saving it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
 4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
 5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
@@ -220,7 +218,6 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **A pass means the engine logged `Launch took`.** The Lua side can finish while the engine hangs afterwards.
 
 **The launcher**
-- **"Next run starts in" persists** until you set it back to Tartarus. It applies to every Zagreus' Journey run, and later regions start with no boons.
 - **It's a thin front end:** it runs the same scripts, with `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` added to PATH, since GUI apps get a minimal one. If a script fails, the reason is in the log box.
 
 **Saves**
@@ -338,7 +335,7 @@ The repo contains only our code: the modloader, the build and install scripts, a
 |---|---|
 | `play.sh` | Launch the game with the mod (enginepatch and memory options) |
 | `launcher/` | The launcher app (SwiftUI). `launcher/build.sh` builds `launcher/ZJLauncher.app` |
-| `tools/test_launcher_settings.lua` | Offline check of the modloader's settings overlay, start region and run-start debug switches |
+| `tools/test_launcher_settings.lua` | Offline check of the modloader's settings overlay and run-start debug switches |
 | `install.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
 | `modloader/modloader.lua` | The modloader, the Lua side of Hell2Modding |
 | `tools/offline.lua` | The offline `install`, `runtime` and `check` passes; `ZJ_PROBE`/`ZJ_SCRIPTS` (Debug switches) |
