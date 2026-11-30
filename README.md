@@ -18,7 +18,7 @@ How we got here: [docs/history.md](docs/history.md).
 
 **Replaced:** the in-game mod settings overlay (Hell2Modding's ImGui, "press Insert"). The launcher app sets the same settings; see [Settings](#changing-the-mods-settings).
 
-**Doesn't work yet:** under Traditional Chinese (zh-TW), the mod's untranslated English text can overflow its text boxes: the zh-TW line-break rules forbid breaking at a space. Hell2Modding hooks `CanStartLine`/`CanEndLine`; on Mac those are inlined into text layout (Next steps).
+**Won't do:** under Traditional Chinese (zh-TW), the mod's untranslated English text can overflow its text boxes: the zh-TW line-break rules forbid breaking at a space. Hell2Modding hooks `CanStartLine`/`CanEndLine`; on Mac those are inlined into text layout. Fixing it means patching that layout code; without someone who reads Traditional Chinese to check the result, it isn't planned.
 
 **Same as on Windows (not port issues):** `ZagreusField_3936` ("I do not appreciate that!", Hydra fight) logs FMOD error 74: it isn't in Hades II's Zagreus voice bank, the mod's banks, or the mod's list of usable Zagreus lines (`ZagreusFieldVoicelines.lua`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`) also log error 74; they have no recording on PC either, the cue names only key the text.
 
@@ -157,7 +157,7 @@ Three pieces stand in for Hell2Modding.
 | 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Works (play-tested) |
 | Thread frame allocator 200 KB → 20 MB | enginepatch, the same two constants in `ThreadBumpAllocator`'s constructor | Works |
 | `sStringsBuffer` / `sTempStringsBuffer` 8× | enginepatch replaces the two functions that write into them, on 56 MB and 2 MB buffers | Works (all languages to the menu, French profile load seen; Russian needs 99% of the original) |
-| zh-TW line breaks and Latin line spacing | None (inlined on Mac) | **Missing** |
+| zh-TW line breaks and Latin line spacing | None (inlined on Mac) | Won't do (Status) |
 | ImGui settings overlay | The launcher app writes a settings file the modloader reads at launch | Untested in game (Next steps) |
 
 ## Changing the mod's settings
@@ -203,9 +203,8 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 ## Next steps
 
 1. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
-2. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr`; see Pitfalls: the game saves it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
-3. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
-4. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+2. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
+3. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -268,7 +267,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Covered another way:** sjson and plugin file overlays (`fsGetFilesWithExtension`, `fsAppendPathComponent`, `PlatformFile_CreateStream`, `BinkOpen`), by files placed in `Content`. Hell2Modding redirects plugin files by file name for `.pkg`, `.pkg_manifest`, `.gpk`, `.map_text`, `.thing_bin`, `.fsb`, `.bik` and `.bik_atlas`; placing them covers a superset. Memory pools, by engine options.
 - **Ported differently:** `bink_rendering` and `sprite_outline` (see "Rendering" below).
 - **Ported:** `sStringsBuffer`/`sTempStringsBuffer` (see "Text" below).
-- **Missing:** zh-TW line-break and line-spacing hooks (Next steps 3).
+- **Won't do:** zh-TW line-break and line-spacing hooks (Status).
 - **Not needed for this mod:** Lua pass-throughs and locks (`luaH_*`, `luaM_realloc_`, `l_malloc`, `lua_pcallk`), which serialise Hell2Modding's cross-thread Lua callbacks; ImGui and input; 3D model remap (`DoDraw3D`) and vertex/index pool sizes (the mod ships no `.gpk`); hot-reload guards; analytics, freeze-detector and crash-reporter suppression; `IsContentFolderModified` (not in the Mac binary).
 - **`Obstacle::UpdateSortScore`** (our X_Intro crash) has no Hell2Modding hook. Its 128-slot visited set has the same kind of limit: a node visited after the 128th with an attached child would loop forever. Flat trees of up to 880 nodes are fine.
 

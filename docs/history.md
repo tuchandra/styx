@@ -125,3 +125,4 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - The launcher's "Next run starts in" (added for testing; the mod has no such option) is gone. `debug.lua` `startRoom` with `heroHealth`/`heroMana` covers the same need and lands in a chosen room.
 - **Elite outlines seen** in a normal run (the Asphodel witches' miniboss room). Crystal elastic tethers were added in the same runs (`elasticity 1000`); their motion not yet confirmed.
 - **Brimstone crystals** (elastic tethers) looked right in play. Next step 1 done.
+- **zh-TW line breaks: won't do.** No one to check Traditional Chinese layout; recorded in Status.
