@@ -291,6 +291,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Build differences** with no effect today: the build reads a hooked file's output where Windows `io` reads the original (no hooked file is read); Hades 1 files decoded offline keep CRLF; the check pass runs without the Lovely patches.
 - **Verified equal to Hell2Modding:** plugin load order, hook timing and order, the Saves audit, `IsObscuring`, `LoadPackage`, FMOD `getEvent`, string intern, memory pools.
 - **Skips reached in play** (`ModloaderLog_skip_…`, checked 2026-11-29): only the allowlisted ones (ImGui menu calls, config save/reload, `os.clock`, `create_directory`, dropped cache writes, a Hades 1 `modimporter_log.txt` probe).
+- **Door marker on Erebus gates and minibosses.** The mod's room data sets Hades II's miniboss marker (`RoomRewardSubIcon_Miniboss`, the white circle at a door icon's top right) for the Erebus challenge rooms (`src/Scripts/RoomData.lua:37`), minibosses and Asphodel's wrapping room, in place of Hades 1's `Elite_0N` icons, which no package ships. No missing textures in the log (2026-11-29).
 
 **General:**
 - **The game's Lua** is 5.2 with the full `debug` library, `load`, `loadfile` (absolute paths), `coroutine` and `bit32`. It has no `io`, `os`, `require` or `package`. ENVY builds `setfenv`/`getfenv` from `debug`.
