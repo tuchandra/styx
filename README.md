@@ -204,7 +204,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 1. **In a normal run, check the two unseen cases:** an elite enemy's yellow outline (elites are the armoured variants, with a yellow armour bar; the outline path itself is confirmed with `outlineEnemies`), and the crystals around crystal enemies in Asphodel (elastic tethers, a different solver path from the Hydra's chains; the log shows `tethers.add(…, elasticity N…)`).
 2. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
-3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr` sets the language for one launch without saving it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
+3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr`; see Pitfalls: the game saves it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
 4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
 5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
@@ -285,7 +285,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 **Text:**
 - Every loaded text string is copied into `sgg::sStringsBuffer` (7 MB in `.bss`), or the 256 KB `sTempStringsBuffer` while the "use temp" flag is set. Only `CopyToStringsBuffer` and `CleanupAndCopyVerbatimString` write there; `GameDataManager::ReadTextData` only resets the lengths and the flag. enginepatch replaces both functions (same logic, own buffers), after checking at startup that both versions give the same output on sample strings.
 - Mod text per language at the menu (bytes of the original 7 MB): en 3.69 MB, zh-TW and tr 3.8, it/zh-CN/es/pt-BR 4.8–4.9, de/ko/pl/uk 5.3–5.4, fr 5.58, ja 5.76, el 6.11, ru 7.28 (99%). zh-TW, tr, uk and el have fewer mod text files (33 vs 44), so some of their text is English.
-- `/Language=<id>` on the command line sets the language for that launch; it isn't saved to `GlobalSettingsmacOS.sjson`.
+- `/Language=<id>` on the command line sets the language, and the game saves it as `Language = "<id>"` in `GlobalSettingsmacOS.sjson` when you quit after playing (a launch to the menu and back doesn't). To go back: Options → Language, or delete that line while the game is closed (no line means the Mac's language).
 
 **Settled (audit of 2026-11-29; not issues):**
 - **Sound bank lifetime.** `rom.audio.load_bank` goes through `LoadPackages` (group 1, which map changes unload), where Hell2Modding uses the Base group. In play, the banks stayed loaded across ~40 map loads.
