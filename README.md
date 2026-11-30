@@ -14,7 +14,7 @@ How we got here: [docs/history.md](docs/history.md).
 - all English text, including the full dialogue; the mod's text in all 15 languages reaches the main menu, and a profile loaded in French showed French menus (2026-11-29);
 - the Hades 1 keepsakes (SharedKeepsakePort): names, descriptions and icons;
 - (play-tested 11-29) tethers: the Bone Hydra's necks stay attached, and break apart when a head dies;
-- (play-tested 11-29) the white flash on Hades 1 enemies, and outlines on sprites and Bink-animated enemies.
+- (play-tested 11-29) the white flash on Hades 1 enemies, and outlines on sprites and Bink-animated enemies, including elites' outlines in a normal run.
 
 **Replaced:** the in-game mod settings overlay (Hell2Modding's ImGui, "press Insert"). The launcher app sets the same settings; see [Settings](#changing-the-mods-settings).
 
@@ -202,7 +202,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **In a normal run, check the two unseen cases:** an elite enemy's yellow outline (elites are the armoured variants, with a yellow armour bar; the outline path itself is confirmed with `outlineEnemies`), and the crystals around crystal enemies in Asphodel (elastic tethers, a different solver path from the Hydra's chains; the log shows `tethers.add(…, elasticity N…)`).
+1. **Crystal tethers, by eye:** the crystals around crystal enemies (Asphodel's heavy ranged and healer types) use elastic tethers, a different solver path from the Hydra's chains. Both play logs of 2026-11-29 show them being added (`tethers.add(…, distance 50, …, elasticity 1000…)`); still to confirm that the crystals trail and spring after their owner rather than sitting still or flying off.
 2. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
 3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr`; see Pitfalls: the game saves it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
 4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
