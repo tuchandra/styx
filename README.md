@@ -14,7 +14,7 @@ How we got here: [docs/history.md](docs/history.md).
 - all English text, including the full dialogue; the mod's text in all 15 languages reaches the main menu, and a profile loaded in French showed French menus (2026-11-29);
 - the Hades 1 keepsakes (SharedKeepsakePort): names, descriptions and icons;
 - (play-tested 11-29) tethers: the Bone Hydra's necks stay attached, and break apart when a head dies;
-- (play-tested 11-29) the white flash on Hades 1 enemies, and outlines on sprites and Bink-animated enemies, including elites' outlines in a normal run.
+- (play-tested 11-29) the white flash on Hades 1 enemies, and outlines on sprites and Bink-animated enemies, including elites' outlines in a normal run; tethers (the Bone Hydra's chains, the Brimstones' crystals).
 
 **Replaced:** the in-game mod settings overlay (Hell2Modding's ImGui, "press Insert"). The launcher app sets the same settings; see [Settings](#changing-the-mods-settings).
 
@@ -152,7 +152,7 @@ Three pieces stand in for Hell2Modding.
 | FMOD `getEvent` hook (GUID events) | dyld `__interpose` in enginepatch | Works |
 | (Windows doesn't crash here) | enginepatch patch: `Obstacle::UpdateSortScore` stack frame 816 → 4080 bytes | Works |
 | `print` replaced for the whole Lua state | The modloader sets `_G.print`, logged as `ModloaderLog_print_…` | Works |
-| `rom.tethers` (`tethers.cpp`) | enginepatch, the same solver and hooks; Lua gets it as the global `EnginepatchTethers` | Works (Bone Hydra's chains); elastic tethers (crystals) unseen |
+| `rom.tethers` (`tethers.cpp`) | enginepatch, the same solver and hooks; Lua gets it as the global `EnginepatchTethers` | Works (play-tested: Bone Hydra's chains, Brimstone crystals) |
 | Bink drawables use the flash/outline shader (`bink_rendering.cpp`) | enginepatch: the engine's YRB flasher effects, and its unused `OutlineBink` shader in the editor-only outline slot (Engine facts) | Works (play-tested) |
 | 2D outlines (`sprite_outline.cpp`: `AddOutline` on sprites, `HighlightTopAnimOnly`) | enginepatch replaces `AddOutline`/`RemoveOutline` and queues `OutlineSystem` requests | Works (play-tested) |
 | Thread frame allocator 200 KB → 20 MB | enginepatch, the same two constants in `ThreadBumpAllocator`'s constructor | Works |
@@ -202,11 +202,10 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 ## Next steps
 
-1. **Crystal tethers, by eye:** the three small crystals floating around a Brimstone (Tartarus's slow laser-firing crystal enemy; also Dire Brimstone and the Doomstone miniboss) use elastic tethers, a different solver path from the Hydra's chains. Both play logs of 2026-11-29 show them being added (`tethers.add(…, distance 50, …, elasticity 1000…)`); still to confirm that the crystals stay about one body-width from it, jolt when it's hit, and fly up and drop when it dies, rather than staying put or drifting away.
-2. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
-3. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr`; see Pitfalls: the game saves it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
-4. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
-5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+1. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
+2. **zh-TW line breaks:** all 15 languages reach the main menu, and a French profile load is verified (`tools/launch.sh start replace <log> /Language=fr`; see Pitfalls: the game saves it). zh-TW line breaks need a port of Hell2Modding's `CanStartLine`/`CanEndLine` hooks into the inlined text-layout code (its `GetCurrentLineSpacing` fix is a separate function on Mac too).
+3. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
+4. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
