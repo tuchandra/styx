@@ -1,5 +1,5 @@
--- Desktop check for Modloader's launcher settings (modloader/modloader.lua, "Launcher settings"): the config overlay and the
--- start-region redirect of StartNewRun. Loads modloader.lua alone (no plugins) from a scratch folder.
+-- Desktop check for Modloader's launcher settings (modloader/modloader.lua, "Launcher settings"): the config overlay, and
+-- the debug.lua run-start switches in the StartNewRun wrapper. Loads modloader.lua alone (no plugins) from a scratch folder.
 --
 -- Usage: ~/.local/lua52/bin/lua tools/test_launcher_settings.lua SCRATCH_DIR
 -- Results go to io.stdout: the modloader replaces print.
@@ -20,7 +20,7 @@ local root = dir .. "/Scripts/Modloader"
 os.execute( "mkdir -p '" .. root .. "'" )
 write( root .. "/config_values.lua", [[return { ["Mod.cfg"] = { ["config|a"] = false, ["config|b"] = 1 } }]] )
 local settings = dir .. "/settings.lua"
-write( settings, [[return { startRegion = "Elysium", config = { ["Mod.cfg"] = { ["config|a"] = true } } }]] )
+write( settings, [[return { config = { ["Mod.cfg"] = { ["config|a"] = true } } }]] )
 
 ModloaderEmit = function( msg ) print( "modloader | " .. msg ) end
 function LoadPackages() end
@@ -48,24 +48,22 @@ S.wrapStartNewRun()
 check( "wrapped once", StartNewRun == S.startNewRunWrapper )
 
 StartNewRun( nil, { StartingBiome = "Tartarus", RunOverrides = doorOverrides } )
-check( "Tartarus door goes to Elysium", seen.StartingBiome == "Elysium" )
-check( "earlier regions reached", seen.RunOverrides.EnteredBiomes == 2 and seen.RunOverrides.BiomesReached.Tartarus
-	and seen.RunOverrides.BiomesReached.Asphodel and not seen.RunOverrides.BiomesReached.Elysium )
-check( "door's RunOverrides kept, not mutated", seen.RunOverrides.Keep == 1 and doorOverrides.EnteredBiomes == nil )
-
-StartNewRun( nil, { StartingBiome = "F" } )
-check( "vanilla run untouched", seen.StartingBiome == "F" and seen.RunOverrides == nil )
-StartNewRun( nil, { StartingBiome = "Tartarus", ActiveBounty = "X" } )
-check( "bounty untouched", seen.StartingBiome == "Tartarus" )
-StartNewRun( nil, { StartingBiome = "Tartarus", RoomName = "RoomOpening" } )
-check( "fresh-file run untouched", seen.StartingBiome == "Tartarus" )
-
-write( settings, [[return { startRegion = "Tartarus" }]] )
-StartNewRun( nil, { StartingBiome = "Tartarus" } )
-check( "setting re-read each run", seen.StartingBiome == "Tartarus" and seen.RunOverrides == nil )
+check( "no debug.lua: door run untouched", seen.StartingBiome == "Tartarus" and seen.Room.Name == "Chosen"
+	and seen.RunOverrides == doorOverrides )
 
 local debugFile = dir .. "/debug.lua"
-RoomData = { X_Boss01 = { Name = "X_Boss01", RoomSetName = "Asphodel" }, A_Boss01 = { Name = "A_Boss01", RoomSetName = "Tartarus" } }
+RoomData = { X_Boss01 = { Name = "X_Boss01", RoomSetName = "Asphodel" }, A_Boss01 = { Name = "A_Boss01", RoomSetName = "Tartarus" },
+	Y_Boss01 = { Name = "Y_Boss01", RoomSetName = "Elysium" } }
+write( debugFile, [[return { startRoom = "Y_Boss01" }]] )
+StartNewRun( nil, { StartingBiome = "Tartarus", RunOverrides = doorOverrides } )
+check( "debug startRoom: earlier regions reached", seen.StartingBiome == "Elysium" and seen.RunOverrides.EnteredBiomes == 2
+	and seen.RunOverrides.BiomesReached.Tartarus and seen.RunOverrides.BiomesReached.Asphodel
+	and not seen.RunOverrides.BiomesReached.Elysium )
+check( "door's RunOverrides kept, not mutated", seen.RunOverrides.Keep == 1 and doorOverrides.EnteredBiomes == nil )
+StartNewRun( nil, { StartingBiome = "F" } )
+check( "debug startRoom: vanilla run untouched", seen.StartingBiome == "F" and seen.RunOverrides == nil )
+StartNewRun( nil, { StartingBiome = "Tartarus", RoomName = "RoomOpening" } )
+check( "debug startRoom: fresh-file run untouched", seen.StartingBiome == "Tartarus" and seen.RunOverrides == nil )
 write( debugFile, [[return { startRoom = "X_Boss01" }]] )
 StartNewRun( nil, { StartingBiome = "Tartarus" } )
 check( "debug startRoom: room and its region", seen.Room.Name == "X_Boss01" and seen.RoomName == nil and seen.StartingBiome == "Asphodel"
@@ -109,12 +107,10 @@ check( "debug heroHealth/heroMana: raised and filled", hero.MaxHealth == 1000 an
 os.remove( debugFile )
 RoomData, CurrentRun, GetProcessedTraitData, AddTraitToHero = nil, nil, nil, nil
 
-write( settings, [[return { startRegion = ]] )
-StartNewRun( nil, { StartingBiome = "Tartarus" } )
-check( "broken settings file ignored", seen.StartingBiome == "Tartarus" )
+write( settings, [[return { config = ]] )
+check( "broken settings file ignored", next( S.readSettings() ) == nil )
 os.remove( settings )
-StartNewRun( nil, { StartingBiome = "Tartarus" } )
-check( "missing settings file ignored", seen.StartingBiome == "Tartarus" )
+check( "missing settings file ignored", next( S.readSettings() ) == nil )
 
 StartNewRun = vanillaStartNewRun
 S.wrapStartNewRun()

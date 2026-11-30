@@ -33,11 +33,6 @@ final class LauncherModel: ObservableObject {
         if now != status { status = now }
     }
 
-    func setRegion(_ region: Region) {
-        settings.startRegion = region
-        save()
-    }
-
     func setOption(_ key: String, _ on: Bool) {
         if on { settings.enabled.insert(key) } else { settings.enabled.remove(key) }
         save()

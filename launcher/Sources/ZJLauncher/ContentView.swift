@@ -28,7 +28,6 @@ struct ContentView: View {
                 playButtons
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        regionCard
                         optionsCard
                         installCard
                     }
@@ -82,16 +81,6 @@ struct ContentView: View {
                     .disabled(model.busy != nil)
                     .frame(width: 120)
             }
-        }
-    }
-
-    private var regionCard: some View {
-        Card(title: "Next run starts in", note: "Applies to the next Zagreus' Journey run you start, even with the game open. Later regions start with no boons, like the mod's region trials. Set back to Tartarus for normal runs.") {
-            Picker("", selection: Binding(get: { model.settings.startRegion }, set: { model.setRegion($0) })) {
-                ForEach(Region.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
         }
     }
 

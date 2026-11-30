@@ -56,14 +56,8 @@ enum ModOptions {
     ]
 }
 
-enum Region: String, CaseIterable, Identifiable, Codable {
-    case tartarus = "Tartarus", asphodel = "Asphodel", elysium = "Elysium", styx = "Styx"
-    var id: String { rawValue }
-}
-
 /// The launcher's own state (settings.json) and the Lua file generated from it for Modloader (settings.lua).
 struct LauncherSettings: Codable, Equatable {
-    var startRegion: Region = .tartarus
     /// Only options switched on; anything absent keeps the mod's default (off).
     var enabled: Set<String> = []
 
@@ -86,7 +80,6 @@ struct LauncherSettings: Codable, Equatable {
     var lua: String {
         var lines = ["-- Written by the Zagreus' Journey launcher (launcher/). Read by Modloader (modloader/modloader.lua).",
                      "return {",
-                     "\tstartRegion = \"\(startRegion.rawValue)\",",
                      "\tconfig = {",
                      "\t\t[\"\(ModOptions.configFile)\"] = {"]
         for group in ModOptions.groups {

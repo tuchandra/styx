@@ -389,8 +389,8 @@ end
 
 -- Launcher settings (launcher/, README "Launcher"): a Lua file outside Content that the launcher app writes, at the
 -- path install.sh apply puts in ModloaderSettings. Read fresh each time, so a change applies without reinstalling:
---   return { startRegion = "Asphodel", config = { ["<plugin>.cfg"] = { ["section|key"] = value } } }
--- config overrides config_values.lua when plugins load (so at launch); startRegion is read at each run start.
+--   return { config = { ["<plugin>.cfg"] = { ["section|key"] = value } } }
+-- config overrides config_values.lua when plugins load (so at launch).
 function S.readSettings()
 	if ModloaderSettings == nil then
 		return {}
@@ -409,8 +409,7 @@ end
 do
 	local settings = S.readSettings()
 	local overrides = settings.config
-	S.log( "launcher settings", ModloaderSettings ~= nil and loadfile( ModloaderSettings ) ~= nil and "found" or "none",
-		"startRegion", tostring( settings.startRegion ) )
+	S.log( "launcher settings", ModloaderSettings ~= nil and loadfile( ModloaderSettings ) ~= nil and "found" or "none" )
 	if type( overrides ) == "table" then
 		for name, values in pairs( overrides ) do
 			S.configValues[name] = S.configValues[name] or {}
@@ -635,7 +634,7 @@ function S.installPackageHooks()
 	end
 end
 
--- Start a Zagreus' Journey run in a later region (launcher setting startRegion), the way the mod's own region trials
+-- debug.lua startRoom: start a Zagreus' Journey run in that room's region, the way the mod's own region trials
 -- do (BountyData.lua, ModsNikkelMHadesBiomes_BasePackageBountyBiome*): StartingBiome plus RunOverrides that mark the
 -- earlier regions as reached. Only the mod's run door is redirected: StartOver passes StartingBiome = "Tartarus" and
 -- no room name or bounty. Wrapped again whenever RunLogic.lua reruns (profile loads redefine StartNewRun).
@@ -686,16 +685,16 @@ function S.wrapStartNewRun()
 	end
 	local base = StartNewRun
 	S.startNewRunWrapper = function( prevRun, args )
-		local region = S.readSettings().startRegion
 		-- debug.lua startRoom = "<room name>": the run starts in that room, e.g. "X_Boss01" (the Bone Hydra).
 		local room = S.readDebug().startRoom
 		local roomData = type( room ) == "string" and RoomData ~= nil and RoomData[room] or nil
+		local region, before
 		if roomData ~= nil and ( roomData.RoomSetName == "Tartarus" or S.regionsBefore[roomData.RoomSetName] ~= nil ) then
 			region = roomData.RoomSetName
+			before = S.regionsBefore[region] or {}
 		else
 			room = nil
 		end
-		local before = S.regionsBefore[region] or ( room ~= nil and {} ) or nil
 		if before ~= nil and type( args ) == "table" and args.StartingBiome == "Tartarus" and args.RoomName == nil
 			and args.ActiveBounty == nil then
 			local overrides = {}
@@ -705,7 +704,6 @@ function S.wrapStartNewRun()
 			for _, biome in ipairs( before ) do overrides.BiomesReached[biome] = true end
 			args.StartingBiome = region
 			args.RunOverrides = overrides
-			S.log( "launcher: run starts in", region )
 		else
 			room = nil
 		end
