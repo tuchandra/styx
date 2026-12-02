@@ -334,16 +334,26 @@ end
 -- per process, so a "<keepsake>_Tray" entry (the rack text while equipped) can land before its parent and show no
 -- name. On Windows that changes every launch; here it would be fixed at build time. Move each entry listed before its
 -- parent to just after the parent; files without such entries are returned unchanged.
-local function parentsFirst( content )
-	local position = {}
+-- Text entries whose InheritFrom parent comes later in the file, as "child -> parent" (README Pitfalls, "Text entries
+-- need their InheritFrom parent listed earlier"). A text scan, so it's fast enough for every installed text file.
+local function childrenBeforeParents( content )
+	local ids, position = {}, {}
 	for start, id in string.gmatch( content, '()%f[%w]Id%s*=%s*"([^"]+)"' ) do
+		table.insert( ids, { start = start, id = id } )
 		position[id] = position[id] or start
 	end
-	local misplaced = false
+	local found, last = {}, 0
 	for start, parent in string.gmatch( content, '()%f[%w]InheritFrom%s*=%s*"([^"]+)"' ) do
-		if position[parent] and position[parent] > start then misplaced = true break end
+		while ids[last + 1] and ids[last + 1].start < start do last = last + 1 end
+		if position[parent] and position[parent] > start then
+			table.insert( found, ( ids[last] and ids[last].id or "?" ) .. " -> " .. parent )
+		end
 	end
-	if not misplaced then return content, {} end
+	return found
+end
+
+local function parentsFirst( content )
+	if #childrenBeforeParents( content ) == 0 then return content, {} end
 
 	local sjson = assert( rom.mods["SGG_Modding-SJSON"], "SGG_Modding-SJSON not loaded" )
 	local data, _, msg = sjson.decode( content )
@@ -581,6 +591,8 @@ if mode == "install" then
 		realOs.clock() - started ) )
 elseif mode == "check" then
 	loadGame()
+	-- The game's load only: the checks below read every installed text file, which would inflate the peak.
+	local loadMemory = memoryReport()
 	-- ZJ_PROBE=<file.lua>: run a snippet against the loaded game data (TraitData, ScreenData, …) for debugging.
 	local probe = realOs.getenv( "ZJ_PROBE" )
 	if probe ~= nil and probe ~= "" then
@@ -592,22 +604,38 @@ elseif mode == "check" then
 	-- The engine shows a missing text as its raw Id and a missing icon as a blank slot, with no log line (README
 	-- Pitfalls, "Build checks"). The installed view: vanilla files, with placements.tsv's replacements and additions.
 	local installed = {}
-	local p = realIo.popen( "cd " .. quote( CONTENT ) .. " && find Game/Text/en Game/Animations -name '*.sjson' -type f" )
+	local p = realIo.popen( "cd " .. quote( CONTENT ) .. " && find Game/Text Game/Animations -name '*.sjson' -type f" )
 	for rel in p:lines() do installed[rel] = CONTENT .. "/" .. rel end
 	p:close()
 	for line in realIo.lines( STAGING .. "/placements.tsv" ) do
 		local _, src, rel = line:match( "^([^\t]+)\t([^\t]+)\t([^\t]+)$" )
-		if rel and ( rel:match( "^Game/Text/en/" ) or rel:match( "^Game/Animations/" ) ) and rel:match( "%.sjson$" ) then
+		if rel and ( rel:match( "^Game/Text/" ) or rel:match( "^Game/Animations/" ) ) and rel:match( "%.sjson$" ) then
 			installed[rel] = src
 		end
 	end
+	-- Every installed text file, all languages: a child entry before its parent shows a blank name (keepsake names).
+	local orderFiles, orderProblems = 0, 0
+	for rel, real in pairs( installed ) do
+		if rel:match( "^Game/Text/" ) then
+			orderFiles = orderFiles + 1
+			for _, problem in ipairs( childrenBeforeParents( readAll( real ) ) ) do
+				S.log( "FAILED text entry before its InheritFrom parent:", rel, problem )
+				orderProblems = orderProblems + 1
+			end
+		end
+	end
+	S.failures = S.failures + orderProblems
+	S.log( string.format( "text order: %d installed text files checked, %d entries before their parent", orderFiles, orderProblems ) )
+	-- Text presence is checked in English only.
 	local texts, anims = {}, {}
 	for rel, real in pairs( installed ) do
-		local into = rel:match( "^Game/Text/" ) and texts or anims
-		local key = into == texts and "Id" or "Name"
-		local text = readAll( real )
-		for id in text:gmatch( "[%s{]" .. key .. "%s*=%s*\"([^\"]+)\"" ) do into[id] = true end
-		for id in text:gmatch( "[%s{]" .. key .. "%s*=%s*([%w_%-%.]+)" ) do into[id] = true end
+		local into = rel:match( "^Game/Text/en/" ) and texts or rel:match( "^Game/Animations/" ) and anims or nil
+		if into ~= nil then
+			local key = into == texts and "Id" or "Name"
+			local text = readAll( real )
+			for id in text:gmatch( "[%s{]" .. key .. "%s*=%s*\"([^\"]+)\"" ) do into[id] = true end
+			for id in text:gmatch( "[%s{]" .. key .. "%s*=%s*([%w_%-%.]+)" ) do into[id] = true end
+		end
 	end
 	local missing = {}
 	local function need( set, id, what )
@@ -648,7 +676,7 @@ elseif mode == "check" then
 		local n = 0 for _ in pairs( checked ) do n = n + 1 end return n end )(), #rack, #missing ) )
 	local zj = rom.mods["NikkelM-Zagreus_Journey"]
 	realPrint( string.format( "check pass: %d failures, Zagreus' Journey installation valid: %s, %s, %.0fs", S.failures,
-		tostring( zj and zj.IsValidInstallation ), memoryReport(), realOs.clock() - started ) )
+		tostring( zj and zj.IsValidInstallation ), loadMemory, realOs.clock() - started ) )
 	if not ( zj and zj.IsValidInstallation ) then S.failures = S.failures + 1 end
 else
 	local manifest = assert( realLoadfile( STAGING .. "/manifest.lua" ) )()
