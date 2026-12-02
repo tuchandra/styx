@@ -204,7 +204,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 1. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
 2. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
-3. **Install the text-order fix** (revert → build → apply, game closed; a run checkpoint is safe with no launch in between). Then check that an equipped Evergreen Acorn shows its name in the keepsake rack mid-run. Report the GodsAPI bug upstream (draft in docs/history.md, "Keepsake names").
+3. **Install the text-order fix** (revert → build → apply, game closed; a run checkpoint is safe with no launch in between). Then check that an equipped Evergreen Acorn shows its name in the keepsake rack mid-run. Report the GodsAPI bug upstream (issue draft and diff: `docs/upstream-godsapi-keepsake-text-order.md`).
 4. **Find why some graphics break late in a session** (Pitfalls, "Drawing"). Note when it starts (room count, time, which biomes). Then compare one long session with `ENGINEPATCH_NO_BINK=1`, and if possible one on vanilla Hades II.
 5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
