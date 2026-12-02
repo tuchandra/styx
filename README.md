@@ -217,7 +217,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **A pass means the engine logged `Launch took`.** The Lua side can finish while the engine hangs afterwards.
 
 **Drawing**
-- **Some graphics break late in a long session; a restart fixes them** (2026-12-01, not yet explained). Animated effects draw as hard-edged flat shapes in one colour, with the right outline. Seen as: blue or green shapes on Tartarus floors, octagonal halos on wall torches, and the wisp above Nemesis's tent flicking between its shape and a flat shard (vanilla Crossroads content). The engine log shows nothing. It began at least 26 minutes and about 45 room loads into the session, which had one full clear. Quitting and relaunching cleared it.
+- **Some graphics break late in a long session; a restart fixes them** (2026-12-01, not yet explained). Animated effects draw as hard-edged flat shapes in one colour, with the right outline. Seen as: blue or green shapes on Tartarus floors, octagonal halos on wall torches, and the wisp above Nemesis's tent flicking between its shape and a flat shard (vanilla Crossroads content). The engine log shows nothing. First reported 26 minutes and 38 room loads into the session (the third room of its second run; the first run went through Tartarus and Asphodel), so it may have started earlier. Quitting and relaunching cleared it.
 
 **The launcher**
 - **It's a thin front end:** it runs the same scripts, with `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` added to PATH, since GUI apps get a minimal one. If a script fails, the reason is in the log box.
