@@ -139,11 +139,11 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 
 - **Symptom:** an equipped Evergreen Acorn showed its description but no name in the keepsake rack mid-run.
 - **Cause:** mid-run the rack shows `<keepsake>_Tray`, which takes its name from the base entry via `InheritFrom`. GodsAPI's `CreateKeepsake` writes its entries with `pairs()`; Lua 5.2 randomises that order per process (six runs of our Lua 5.2 gave six orders). In the installed `TraitText.en.sjson`, 5 of 8 ported keepsakes had `_Tray` before the base entry: the only 5 child-before-parent entries among ~55,000 inheriting entries in all English text files.
-- **Fix:** the build moves such entries after their parent (Pitfalls). Tested offline on the installed file: exactly those 5 moved, same entries and size, no child before its parent; a file without the problem stays byte-identical. Install pending (game was running).
+- **Fix:** the build moves such entries after their parent (Pitfalls). Tested offline on the installed file: exactly those 5 moved, same entries and size, no child before its parent; a file without the problem stays byte-identical. Installed 12-01 with the Chronos fix below (no child before its parent in the installed `TraitText.en.sjson`).
 - **Upstream issue draft and fix diff:** `docs/upstream-godsapi-keepsake-text-order.md` (not posted).
 
 ## Stuck after dying to Chronos (12-01)
 
 - **Symptom:** after dying to Chronos (`I_Boss01`, vanilla run), the game sat on the "Time cannot be stopped" screen.
 - **Cause:** `Hades II.log` showed `modloader.lua:623: bad argument #1 to 'ipairs' (table expected, got string)`. Vanilla's Chronos death taunt calls `LoadPackages({ Names = "Chronos", IgnoreAssert = true })`; the engine takes a bare string, the modloader's wrapper assumed a list.
-- **Fix:** the wrapper wraps a string `Names` in a list. Install pending (game was running).
+- **Fix:** the wrapper wraps a string `Names` in a list. Installed 12-01 (revert → build → apply); not yet checked in game.
