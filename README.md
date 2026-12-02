@@ -204,8 +204,9 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 1. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
 2. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
-3. **Find why some graphics break late in a session** (Pitfalls, "Drawing"). Note when it starts (room count, time, which biomes). Then compare one long session with `ENGINEPATCH_NO_BINK=1`, and if possible one on vanilla Hades II.
-4. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+3. **Install the text-order fix** (revert → build → apply, game closed; a run checkpoint is safe with no launch in between). Then check that an equipped Evergreen Acorn shows its name in the keepsake rack mid-run. Report the GodsAPI bug upstream (draft in docs/history.md, "Keepsake names").
+4. **Find why some graphics break late in a session** (Pitfalls, "Drawing"). Note when it starts (room count, time, which biomes). Then compare one long session with `ENGINEPATCH_NO_BINK=1`, and if possible one on vanilla Hades II.
+5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -247,6 +248,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **A map gets only its first matching MapGroup.** Other packages must come through `LoadPackages`.
 - **Profile loads rerun all scripts** in a fresh Lua state, so the mod loads twice per session, as under Hell2Modding. A run → Hub load keeps the Lua state, which is why the 150 MB Lua pool ran out there.
 - **Relative sjson hook paths still fire.** `rom.path.combine` skips non-string arguments, and GodsAPI, SharedKeepsakePort and the OST mod pass `rom.paths.Content` without calling it, so their hook paths are relative (`Game/Text/en/TraitText.en.sjson`). Hell2Modding applies a hook to every file whose full path *contains* the hook's path (`check_path` in `data.cpp`), so these fire on Windows, and the build matches the same way, in registration order. Skipping them once left the ported keepsakes without text or icons.
+- **Text entries need their `InheritFrom` parent listed earlier in the file.** Every vanilla and mod text file lists the parent first. GodsAPI's `CreateKeepsake` writes each ported keepsake's entries in `pairs()` order, which Lua 5.2 randomises per process, so `<keepsake>_Tray` (the rack text while equipped mid-run) can come first and show a blank name. On Windows this changes every launch. The build (`parentsFirst` in `tools/offline.lua`) moves such entries after their parent, logs `text order: … moved`, and leaves other files byte-identical.
 
 **Build checks** (`tools/offline.lua`)
 - **Every difference from Hell2Modding needs a stated reason.** Modloader records each stub it stands in for, each dropped file write and each plugin file it doesn't place (`Modloader.skip`). The first use of each is logged as `skip …`, in game too. An offline pass fails on any skip that `tools/build_allowlist.lua` doesn't match. A new rule needs a reason that names the code that makes it true, or says "unverified".

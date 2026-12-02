@@ -134,3 +134,20 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **Ruled out:** missing textures (every light texture in those rooms is in a loaded package, including all 30 `Ellipse02-Light` frames); Hades 1 data (it showed up in vanilla Crossroads content); the Medium graphics preset (Medium since at least 11-29). enginepatch's Bink hook only changes flash/outline draws, and the log shows only flashes (mShader 5).
 - **Restart fixed it,** so it builds up over a session. Theory: animation colour data going stale while the alpha/shape stays right (blank YUV decodes to dark green). Added to Pitfalls and next steps.
 
+
+## Keepsake names (12-01)
+
+- **Symptom:** an equipped Evergreen Acorn showed its description but no name in the keepsake rack mid-run.
+- **Cause:** mid-run the rack shows `<keepsake>_Tray`, which takes its name from the base entry via `InheritFrom`. GodsAPI's `CreateKeepsake` writes its entries with `pairs()`; Lua 5.2 randomises that order per process (six runs of our Lua 5.2 gave six orders). In the installed `TraitText.en.sjson`, 5 of 8 ported keepsakes had `_Tray` before the base entry: the only 5 child-before-parent entries among ~55,000 inheriting entries in all English text files.
+- **Fix:** the build moves such entries after their parent (Pitfalls). Tested offline on the installed file: exactly those 5 moved, same entries and size, no child before its parent; a file without the problem stays byte-identical. Install pending (game was running).
+- **Upstream issue draft** (github.com/excellent-ae/zannc-GodsAPI; not posted):
+
+  > **Title:** CreateKeepsake: `_Tray` text can be written before its parent, so the equipped keepsake shows no name
+  >
+  > `CreateKeepsake` (plugins/main.lua, 2.1.5) builds `textsins` as a table keyed by Id and turns it into objects with `for id, config in pairs(textsins)`. Lua's `pairs()` order isn't defined, and the game's Lua 5.2 randomises string hashing per process, so the order changes from launch to launch.
+  >
+  > `<keepsake>_Tray` (and `_Expired`) have `InheritFrom = <keepsake>`. When `_Tray` lands before its parent in `TraitText.<lang>.sjson`, it doesn't inherit `DisplayName`. In the keepsake rack during a run, an equipped keepsake then shows its description but a blank name. Vanilla text files always list the parent first.
+  >
+  > Seen with SharedKeepsakePort 1.5.0 (e.g. Evergreen Acorn); which keepsakes are affected varies by launch.
+  >
+  > Suggested fix: build the text objects in a fixed order with the base entry first, e.g. an array of `{ id, config }` pairs, or insert the base entry before looping over the rest. The `vfxins` loop has the same `pairs()` pattern but no inheritance between its entries, so it's harmless.
