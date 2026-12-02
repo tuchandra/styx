@@ -618,7 +618,11 @@ function S.installPackageHooks()
 		if type( args ) ~= "table" or ( args.Name == nil and args.Names == nil ) then
 			return base( args )
 		end
+		-- Vanilla also passes Names as a bare string (RoomPresentation.lua Chronos death taunt: Names = "Chronos").
 		local names = args.Names or { args.Name }
+		if type( names ) == "string" then
+			names = { names }
+		end
 		local renamed, changed = {}, false
 		for i, name in ipairs( names ) do
 			renamed[i] = packageName( name )
