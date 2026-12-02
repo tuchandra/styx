@@ -329,6 +329,55 @@ local function hookRank( path )
 	return 0
 end
 
+-- Text entries resolve InheritFrom only against entries read before them: every vanilla and mod text file lists the
+-- parent first. GodsAPI's CreateKeepsake writes a keepsake's text entries in pairs() order, which Lua 5.2 randomises
+-- per process, so a "<keepsake>_Tray" entry (the rack text while equipped) can land before its parent and show no
+-- name. On Windows that changes every launch; here it would be fixed at build time. Move each entry listed before its
+-- parent to just after the parent; files without such entries are returned unchanged.
+local function parentsFirst( content )
+	local position = {}
+	for start, id in string.gmatch( content, '()%f[%w]Id%s*=%s*"([^"]+)"' ) do
+		position[id] = position[id] or start
+	end
+	local misplaced = false
+	for start, parent in string.gmatch( content, '()%f[%w]InheritFrom%s*=%s*"([^"]+)"' ) do
+		if position[parent] and position[parent] > start then misplaced = true break end
+	end
+	if not misplaced then return content, {} end
+
+	local sjson = assert( rom.mods["SGG_Modding-SJSON"], "SGG_Modding-SJSON not loaded" )
+	local data, _, msg = sjson.decode( content )
+	if msg then error( msg ) end
+	local texts = assert( data.Texts, "text file without Texts" )
+	local index = {}
+	for i, entry in ipairs( texts ) do
+		if entry.Id and not index[entry.Id] then index[entry.Id] = i end
+	end
+	local moved, waiting, out = {}, {}, {}
+	local function emit( entry )
+		table.insert( out, entry )
+		local children = entry.Id and waiting[entry.Id]
+		if children then
+			waiting[entry.Id] = nil
+			for _, child in ipairs( children ) do emit( child ) end
+		end
+	end
+	for i, entry in ipairs( texts ) do
+		local p = entry.InheritFrom and index[entry.InheritFrom]
+		if p and p > i then
+			waiting[entry.InheritFrom] = waiting[entry.InheritFrom] or {}
+			table.insert( waiting[entry.InheritFrom], entry )
+			table.insert( moved, entry.Id or "?" )
+		else
+			emit( entry )
+		end
+	end
+	assert( #out == #texts, "text reorder lost entries" )
+	if #moved == 0 then return content, moved end
+	for i = 1, #out do texts[i] = out[i] end
+	return sjson.encode( data ), moved
+end
+
 local function serialize( value, indent )
 	indent = indent or ""
 	local t = type( value )
@@ -418,6 +467,14 @@ if mode == "install" then
 					break
 				end
 				if result ~= nil then content = result end
+			end
+			if ok and string.find( path, "/Game/Text/", 1, true ) then
+				local moved
+				content, moved = parentsFirst( content )
+				if #moved > 0 then
+					S.log( string.format( "text order: %s moved %d entries after their parents: %s",
+						under( path, CONTENT ) or path, #moved, table.concat( moved, ", " ) ) )
+				end
 			end
 			if ok then
 				local stage = assert( staged( path ), "hooked file outside Content: " .. path )
