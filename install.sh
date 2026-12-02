@@ -189,6 +189,8 @@ apply() {
   echo "Saves backed up to $backup"
 
   mkdir -p "$STATE/orig/Scripts"
+  # Revert checks Content against this (tools/content_snapshot.py), so it's taken before anything changes.
+  (cd "$HERE" && uv run -q tools/content_snapshot.py take "$CONTENT" "$STATE/content-snapshot.json")
   for f in "${MODIFIED[@]}"; do
     cp -p "$CONTENT/Scripts/$f" "$STATE/orig/Scripts/$f"
   done
@@ -225,6 +227,15 @@ revert() {
   for f in "${MODIFIED[@]}"; do
     [[ -f "$STATE/orig/Scripts/$f" ]] && cp -p "$STATE/orig/Scripts/$f" "$CONTENT/Scripts/$f"
   done
+  if [[ ! -f "$STATE/content-snapshot.json" ]]; then
+    echo "No pre-apply snapshot (applied before revert checks existed); not checked."
+  elif ! (cd "$HERE" && uv run -q tools/content_snapshot.py compare "$CONTENT" "$STATE/content-snapshot.json"); then
+    # Keep the originals and lists for repair; Steam's "Verify integrity of game files" also restores vanilla.
+    local kept="$HERE/install/state-failed-$(date +%Y%m%d-%H%M%S)"
+    mv "$STATE" "$kept"
+    echo "Revert left Content different from before apply (above). Originals kept in $kept." >&2
+    exit 1
+  fi
   rm -rf "$STATE"
   echo "Reverted."
 }
