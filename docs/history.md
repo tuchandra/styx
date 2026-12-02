@@ -127,3 +127,10 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **Brimstone crystals** (elastic tethers) looked right in play. Next step 1 done.
 - **zh-TW line breaks: won't do.** No one to check Traditional Chinese layout; recorded in Status.
 - **Erebus gate door icon** (boon icon plus the miniboss marker) is the mod's choice, not a missing texture. Added to Settled.
+
+## Late-session drawing glitch (12-01)
+
+- **Symptom:** after a few days of play, the user saw blue/green hard-edged shapes on Tartarus floors (`A_Combat13`, `A_Combat15`, `A_Combat07`), octagonal torch halos, and later the Crossroads wisp above Nemesis flicking to a flat shard (a window-capture burst confirmed it).
+- **Ruled out:** missing textures (every light texture in those rooms is in a loaded package, including all 30 `Ellipse02-Light` frames); Hades 1 data (it showed up in vanilla Crossroads content); the Medium graphics preset (Medium since at least 11-29). enginepatch's Bink hook only changes flash/outline draws, and the log shows only flashes (mShader 5).
+- **Restart fixed it,** so it builds up over a session. Theory: animation colour data going stale while the alpha/shape stays right (blank YUV decodes to dark green). Added to Pitfalls and next steps.
+

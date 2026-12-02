@@ -204,7 +204,8 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 1. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
 2. **Publish** (see below). Mention `ZagreusField_3936` to NikkelM (Status, "Same as on Windows").
-3. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+3. **Find why some graphics break late in a session** (Pitfalls, "Drawing"). Note when it starts (room count, time, which biomes). Then compare one long session with `ENGINEPATCH_NO_BINK=1`, and if possible one on vanilla Hades II.
+4. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
 
 ## Pitfalls, traps and quirks
 
@@ -214,6 +215,9 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **enginepatch is tied to one game build** (UUID `35CD2E50-…`; addresses come from `nm`). After a Hades II update it logs a UUID mismatch and does nothing, so the game hangs as if launched from Steam. The fix is to look up the new addresses. A Steam update or "Verify integrity" can also overwrite installed files, so revert and re-apply afterwards.
 - **Rebuild enginepatch only with `tools/build_enginepatch.sh`.** It builds to a temp file and renames it into place. Overwriting the dylib a running game has loaded can crash it.
 - **A pass means the engine logged `Launch took`.** The Lua side can finish while the engine hangs afterwards.
+
+**Drawing**
+- **Some graphics break late in a long session; a restart fixes them** (2026-12-01, not yet explained). Animated effects draw as hard-edged flat shapes in one colour, with the right outline. Seen as: blue or green shapes on Tartarus floors, octagonal halos on wall torches, and the wisp above Nemesis's tent flicking between its shape and a flat shard (vanilla Crossroads content). The engine log shows nothing. It began at least 26 minutes and about 45 room loads into the session, which had one full clear. Quitting and relaunching cleared it.
 
 **The launcher**
 - **It's a thin front end:** it runs the same scripts, with `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` added to PATH, since GUI apps get a minimal one. If a script fails, the reason is in the log box.
