@@ -85,6 +85,16 @@ offline() {
   tail -2 "$BUILD/$1.log"
 }
 
+# Desktop tests of modloader.lua's wrappers (well under a second). The LoadPackages test also runs every vanilla
+# call with literal arguments, so it reads Content/Scripts (vanilla: build refuses to run while the mod is applied).
+desktop_tests() {
+  "$LUA" "$HERE/tools/test_launcher_settings.lua" "$BUILD/test-launcher-settings" > "$BUILD/test_launcher_settings.log" 2>&1 \
+    || { cat "$BUILD/test_launcher_settings.log" >&2; echo "tools/test_launcher_settings.lua failed" >&2; exit 1; }
+  "$LUA" "$HERE/tools/test_package_hooks.lua" "$CONTENT/Scripts" > "$BUILD/test_package_hooks.log" 2>&1 \
+    || { cat "$BUILD/test_package_hooks.log" >&2; echo "tools/test_package_hooks.lua failed" >&2; exit 1; }
+  echo "desktop tests: passed"
+}
+
 # The install pass (14 s with native LPeg, ~3 min without) depends only on: the install modloader (Modloader, plugin code, LuLPeg, install config), the
 # plugins' data folders, offline.lua, the Lua binary, and the vanilla Hades II / Hades 1 files it reads. If none of
 # those changed, reuse its output. Data folders and game files are fingerprinted by path, size and mtime; code by hash.
@@ -124,6 +134,7 @@ build() {
   "$HERE/tools/check.sh" --quiet || { echo "Fix the above first (tools/check.sh shows everything)." >&2; exit 1; }
   rm -rf "$BUILD"
   mkdir -p "$BUILD"
+  desktop_tests
   # What a Hell2Modding user sets in the mod manager: where Hades is, and run the first-time setup.
   cat > "$BUILD/install_config.lua" <<EOF
 return {
