@@ -614,13 +614,16 @@ function S.installPackageHooks()
 	end
 	local base = LoadPackages
 	S.baseLoadPackages = base
+	-- Any call it doesn't need to change goes to the engine untouched (tools/test_package_hooks.lua). Vanilla passes
+	-- Name = "x", Names = { ... }, and also Names = "x" (RoomPresentation.lua, Chronos and Chaos death taunts).
 	LoadPackages = function( args )
-		if type( args ) ~= "table" or ( args.Name == nil and args.Names == nil ) then
+		if type( args ) ~= "table" then
 			return base( args )
 		end
-		-- Vanilla also passes Names as a bare string (RoomPresentation.lua Chronos death taunt: Names = "Chronos").
-		local names = args.Names or { args.Name }
-		if type( names ) == "string" then
+		local names = args.Names
+		if names == nil then
+			names = { args.Name }
+		elseif type( names ) ~= "table" then
 			names = { names }
 		end
 		local renamed, changed = {}, false
