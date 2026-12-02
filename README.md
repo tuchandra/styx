@@ -118,7 +118,7 @@ Three pieces stand in for Hell2Modding.
 2. **The install** (`./install.sh apply`):
    - It hard-links the mod's files and the copied Hades 1 files into the game's `Content` folder (about 1,400 files, no extra disk) and swaps in the hooked data files.
    - It adds `Content/Scripts/Modloader/`, applies the Lovely patches (source edits to 8 game scripts) and adds one hook line each to the top and bottom of `Main.lua` and `RoomLogic.lua`.
-   - It records the originals, so `revert` restores everything.
+   - It records the originals, so `revert` restores everything. Before changing anything it takes a snapshot of `Content` (`tools/content_snapshot.py`: SHA-256 of `Scripts/` and `Game/`, path and size of the rest), and `revert` fails if `Content` doesn't match it afterwards. It names the differing files and keeps the originals in `install/state-failed-<timestamp>/`.
 3. **At launch** (`./play.sh`):
    - **The modloader** (`modloader/modloader.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
    - **enginepatch** (`enginepatch/enginepatch.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
@@ -255,6 +255,7 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 - **Desktop tests run first** (`desktop_tests` in `install.sh`): `tools/test_launcher_settings.lua` and `tools/test_package_hooks.lua` load `modloader.lua` alone with stub game functions. They cover wrapper code that only runs in play (death presentations, shops), which the offline passes never reach.
 - **Every difference from Hell2Modding needs a stated reason.** Modloader records each stub it stands in for, each dropped file write and each plugin file it doesn't place (`Modloader.skip`). The first use of each is logged as `skip …`, in game too. An offline pass fails on any skip that `tools/build_allowlist.lua` doesn't match. A new rule needs a reason that names the code that makes it true, or says "unverified".
 - **A hook that matches no file fails the build.** That's a hook that would never fire.
+- **The check pass fails on any text entry listed before its `InheritFrom` parent,** in every installed text file in every language (3,288 files). That's the blank keepsake name, caught at build time.
 - **The check pass looks for every keepsake's text and icon** (name, tray text, sign-offs, icon, max-friendship icons) in the files as installed. It covers the keepsake rack and every displayed trait a plugin adds. The engine shows a missing text as its raw Id and a missing icon as a blank slot, and logs nothing.
 - **Desktop tests can't use `print`.** Loading `modloader.lua` replaces `_G.print` with its own logger, so a test that prints afterwards shows nothing (exit codes still work). `tools/test_launcher_settings.lua` writes to `io.stdout`.
 - **In game:** `skip` lines in `Hades II.log` (`ModloaderLog_skip_…`) show which stubs play actually reaches, plus files the mod couldn't find and installed files whose content the build didn't record (they read as empty).
@@ -322,7 +323,8 @@ ZJ_SCRIPTS=<dir> ZJ_PROBE=<file.lua> ~/.local/lua52/bin/lua tools/offline.lua ch
 
 - **Save backups.** `./install.sh apply` copies the saves to `../save-backups/hades2-<timestamp>-pre-install/`. The oldest backup, from before any of this work, is `hades2-20261127-213540` (saves plus Steam userdata). To restore one: quit the game, then copy its `Hades II/` folder back into `~/Library/Application Support/Supergiant Games/`.
 - **Launcher backups.** Every Play copies the saves to `../save-backups/hades2-<timestamp>-launcher/` (~10 MB each). It keeps the newest 20 of those and deletes older ones; it never touches other backups.
-- **Undo paths:** `./install.sh revert`; `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
+- **Undo paths:** `./install.sh revert` (checks `Content` against the pre-apply snapshot); `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
+- **If revert reports differences:** the files it lists aren't as they were before `apply`. The originals are in `install/state-failed-<timestamp>/orig/`; Steam → Verify integrity restores vanilla (then re-apply `../hades2-mac-mods`' patches, which the build treats as the baseline).
 
 ## Publishing
 
@@ -350,6 +352,7 @@ The repo contains only our code: the modloader, the build and install scripts, a
 | `tools/build_allowlist.lua` | The stated reason for every difference from Hell2Modding the build accepts (Build checks) |
 | `tools/build_modloader.py` | Builds the modloader folder: plugins, recorded files, indexes |
 | `tools/place_files.py` | Hard-links or replaces files in `Content`, and reverts them |
+| `tools/content_snapshot.py` | Snapshot of `Content` taken by `apply`, compared by `revert` |
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
 | `enginepatch/enginepatch.c` | The enginepatch dylib (string table, text buffers, FMOD, package overrides, rendering, tethers, crash fixes). Its environment variables are listed at the top of the file (and under Debug switches) |

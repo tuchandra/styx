@@ -148,3 +148,8 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **Cause:** `Hades II.log` showed `modloader.lua:623: bad argument #1 to 'ipairs' (table expected, got string)`. Vanilla's Chronos death taunt calls `LoadPackages({ Names = "Chronos", IgnoreAssert = true })`; the engine takes a bare string, the modloader's wrapper assumed a list.
 - **Fix:** the wrapper wraps a string `Names` in a list. Installed 12-01 (revert → build → apply); not yet checked in game.
 - **Test:** `tools/test_package_hooks.lua` runs the wrapper against a stub engine: every vanilla shape, plugins_data renames, odd shapes (which must pass through untouched), and the 9 vanilla calls written with literal arguments. On the pre-fix wrapper it fails on exactly the Chronos and Chaos `Names = "<string>"` calls. `install.sh build` now runs both desktop tests first. The other wrappers (`StartNewRun`, `Import`, sjson decode, `SetupUnit`, `OpenGhostAdminScreen`) pass their arguments through and check types first.
+
+## Build and revert checks (12-01)
+
+- **Text order:** the check pass now fails on any text entry before its `InheritFrom` parent, in all 3,288 installed text files (all languages; vanilla has none). With the reorder switched off, it failed on the three keepsake `_Tray` entries GodsAPI put first that run. Its memory figure now covers only the game's load (182 MB); reading every text file had pushed it to 336 MB.
+- **Revert check:** `apply` snapshots `Content` (`tools/content_snapshot.py`, 5,866 files, ~3 s) and `revert` compares (under 1 s). Tested: a clean apply → revert matched; a stray file in `Scripts` made revert fail, list it, and keep the state as `install/state-failed-<timestamp>`.
