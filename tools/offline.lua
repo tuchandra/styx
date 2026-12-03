@@ -334,7 +334,7 @@ end
 -- per process, so a "<keepsake>_Tray" entry (the rack text while equipped) can land before its parent and show no
 -- name. On Windows that changes every launch; here it would be fixed at build time. Move each entry listed before its
 -- parent to just after the parent; files without such entries are returned unchanged.
--- Text entries whose InheritFrom parent comes later in the file, as "child -> parent" (README Pitfalls, "Text entries
+-- Text entries whose InheritFrom parent comes later in the file, as "child -> parent" (docs/pitfalls.md, "Text entries
 -- need their InheritFrom parent listed earlier"). A text scan, so it's fast enough for every installed text file.
 local function childrenBeforeParents( content )
 	local ids, position = {}, {}
@@ -601,8 +601,8 @@ elseif mode == "check" then
 		if not ok then realPrint( "probe failed: " .. tostring( err ) ) end
 	end
 	-- Every keepsake the rack shows, and every displayed trait a plugin adds, must have its text and icon installed.
-	-- The engine shows a missing text as its raw Id and a missing icon as a blank slot, with no log line (README
-	-- Pitfalls, "Build checks"). The installed view: vanilla files, with placements.tsv's replacements and additions.
+	-- The engine shows a missing text as its raw Id and a missing icon as a blank slot, with no log line
+	-- (docs/pitfalls.md, "Build checks"). The installed view: vanilla files, with placements.tsv's replacements and additions.
 	local installed = {}
 	local p = realIo.popen( "cd " .. quote( CONTENT ) .. " && find Game/Text Game/Animations -name '*.sjson' -type f" )
 	for rel in p:lines() do installed[rel] = CONTENT .. "/" .. rel end

@@ -1,5 +1,5 @@
 # Pinned inputs of the build: every external thing install.sh needs, at the versions tested.
-# Sourced by install.sh, tools/fetch_deps.sh and tools/check.sh; README "Install from scratch" explains each.
+# Sourced by install.sh, tools/fetch_deps.sh and tools/check.sh; docs/install.md explains each.
 # shellcheck shell=bash
 
 # The folder holding this repo and its neighbours (Hades-II-HadesBiomes/, thunderstore-deps/, LuLPeg/, lpeg-1.0.2/).
@@ -22,7 +22,7 @@ LUA_URL="https://www.lua.org/ftp/lua-5.2.4.tar.gz"
 LUA_SHA256="b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b"
 LUA="$HOME/.local/lua52/bin/lua"
 
-# Native LPeg for the offline passes (optional; README "Build speed").
+# Native LPeg for the offline passes (optional; docs/install.md, "Build speed").
 LPEG_URL="https://www.inf.puc-rio.br/~roberto/lpeg/lpeg-1.0.2.tar.gz"
 LPEG_SHA256="48d66576051b6c78388faad09b70493093264588fcd0f258ddaab1cdd4a15ffe"
 

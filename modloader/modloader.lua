@@ -50,7 +50,7 @@ end
 
 -- Stand-ins that don't do what Hell2Modding does (stubs, dropped writes, ignored results). The first use of each is
 -- logged ("skip ..."), in game too, so a play log shows which ones the mod really reaches. The offline passes fail on
--- any skip that tools/build_allowlist.lua doesn't explain (README Pitfalls, "Build checks").
+-- any skip that tools/build_allowlist.lua doesn't explain (docs/pitfalls.md, "Build checks").
 S.skips = {}
 S.skipOrder = {}
 function S.skip( what, detail )
@@ -347,7 +347,7 @@ function rom.audio.load_bank( path )
 	load( { Name = name, IgnoreAssert = true } )
 	return true
 end
--- enginepatch provides the tether solver (README "How it works") as the global EnginepatchTethers; without it
+-- enginepatch provides the tether solver (docs/how-it-works.md) as the global EnginepatchTethers; without it
 -- (offline passes, or a launch without enginepatch), the calls are logged and skipped.
 if type( EnginepatchTethers ) == "table" then
 	rom.tethers = EnginepatchTethers
@@ -387,7 +387,7 @@ do
 	end
 end
 
--- Launcher settings (launcher/, README "Launcher"): a Lua file outside Content that the launcher app writes, at the
+-- Launcher settings (launcher/, docs/settings-and-debugging.md): a Lua file outside Content that the launcher app writes, at the
 -- path install.sh apply puts in ModloaderSettings. Read fresh each time, so a change applies without reinstalling:
 --   return { config = { ["<plugin>.cfg"] = { ["section|key"] = value } } }
 -- config overrides config_values.lua when plugins load (so at launch).
@@ -740,7 +740,7 @@ function S.wrapStartNewRun()
 	StartNewRun = S.startNewRunWrapper
 end
 
--- Debug switches for reproducing rendering differences on purpose (README "Debug switches"). Off unless the file
+-- Debug switches for reproducing rendering differences on purpose (docs/settings-and-debugging.md). Off unless the file
 -- debug.lua exists next to the launcher's settings.lua:
 --   return { outlineEnemies = true, flashEnemies = true }
 -- Read at each enemy setup, so a change applies from the next room.

@@ -19,7 +19,7 @@ LOG="$SAVES/Hades II.log"
 source "$HERE/deps.sh"
 MOD="$DEPS_PARENT/Hades-II-HadesBiomes"
 LPEG="$DEPS_PARENT/LuLPeg/lulpeg.lua"
-# Native LPeg for the offline install and runtime passes, if built (README "Install from scratch"); much faster than
+# Native LPeg for the offline install and runtime passes, if built (docs/install.md); much faster than
 # LuLPeg. ZJ_LPEG_SO= (empty) forces LuLPeg. The game always uses LuLPeg.
 LPEG_SO="${ZJ_LPEG_SO-$DEPS_PARENT/lpeg-1.0.2/lpeg.so}"
 [[ -n "$LPEG_SO" && -f "$LPEG_SO" ]] || LPEG_SO=""
@@ -41,7 +41,7 @@ LOVELY=(
 )
 # Languages to install the mod's text for (space-separated; empty for none; default: all 15). Other languages keep
 # vanilla text. The mod's text overflows the engine's string-intern table, and Russian nearly fills its text buffer,
-# unless enginepatch enlarges them, so launch with ./play.sh (README "Pitfalls"). Each language reached the main menu
+# unless enginepatch enlarges them, so launch with ./play.sh (docs/pitfalls.md). Each language reached the main menu
 # with enginepatch (2026-11-29).
 ALL_TEXT_LANGS="en de el es fr it ja ko pl pt-BR ru tr uk zh-CN zh-TW"
 read -ra TEXT_LANGS <<< "${ZJ_TEXT_LANGS-$ALL_TEXT_LANGS}"
@@ -146,7 +146,7 @@ return {
 EOF
   build_modloader "$BUILD/install-modloader" --config-values "$BUILD/install_config.lua"
   install_pass
-  # Audio (README "Engine facts"): the engine only loads voice banks named in Audio.sjson's Actors, so list the
+  # Audio (docs/engine-facts.md): the engine only loads voice banks named in Audio.sjson's Actors, so list the
   # mod's. And place the Hades OST mod's bank, which it loads from its plugins_data with rom.audio.load_bank;
   # Modloader serves load_bank by loading the same-named bank from Content/Audio/Desktop.
   (cd "$HERE" && uv run -q tools/add_voice_actors.py "$CONTENT/Game/Audio.sjson" "$BUILD/staging/placements.tsv" \

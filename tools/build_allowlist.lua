@@ -6,9 +6,9 @@ return {
 	-- Settings
 	{ match = "^io write dropped .*/config/[^/]+%.cfg$",
 		reason = "Plugin config lives in memory (config_values.lua plus the launcher's settings.lua); Hell2Modding writes " ..
-			"the .cfg only on install/uninstall or from the ImGui menu (README Saves audit)." },
+			"the .cfg only on install/uninstall or from the ImGui menu (docs/pitfalls.md, Saves audit)." },
 	{ match = "^io write dropped .*/plugins_data/NikkelM%-Zagreus_Journey/cache/hiddenConfig%.sjson$",
-		reason = "Install/uninstall results only; install.sh build marks the success screen shown (README Saves)." },
+		reason = "Install/uninstall results only; install.sh build marks the success screen shown (docs/pitfalls.md, Saves)." },
 	{ match = "^stub config file save$",
 		reason = "Chalk saves after binding (Chalk main.lua:270) and Zagreus' Journey prunes orphaned keys " ..
 			"(src/main.lua:121-128); neither changes a value. Config lives in memory on Mac." },
@@ -31,7 +31,7 @@ return {
 		reason = "A cache file the mod reads with io; install.sh serves every cache file through the vfs." },
 	-- Features replaced or missing
 	{ match = "^stub rom%.gui%.",
-		reason = "Hell2Modding's ImGui overlay; the launcher app sets the mod's settings instead (README Settings)." },
+		reason = "Hell2Modding's ImGui overlay; the launcher app sets the mod's settings instead (docs/settings-and-debugging.md)." },
 	{ match = "^stub rom%.tethers%.[a-z_]+$",
 		reason = "Offline only: in the game, enginepatch provides rom.tethers (EnginepatchTethers, set after " ..
 			"luaL_openlibs); the offline passes have no engine to move things." },

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch Hades II to the main menu and quit it, without loading a profile. Passes if the engine logs "Launch took"
 # within 10 s of starting (a normal launch takes ~5 s; past that it's hung, e.g. the string-intern overflow in
-# README "Pitfalls"). The Lua side can finish while the engine still hangs, so check this, not just modloader lines.
+# docs/pitfalls.md). The Lua side can finish while the engine still hangs, so check this, not just modloader lines.
 # Usage: tools/launch_check.sh
 LOG="$HOME/Library/Application Support/Supergiant Games/Hades II/Hades II.log"
 if pgrep -x "Hades II" >/dev/null; then echo "Hades II is already running." >&2; exit 1; fi

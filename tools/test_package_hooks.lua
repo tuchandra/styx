@@ -1,6 +1,6 @@
 -- Desktop check for Modloader's LoadPackages wrapper (modloader/modloader.lua, S.installPackageHooks). The wrapper
 -- only renames plugins_data paths to bare package names; every other call must reach the engine untouched, whatever
--- its shape. A wrapper error in a presentation thread stalls the game (README Pitfalls, "Wrappers around engine
+-- its shape. A wrapper error in a presentation thread stalls the game (docs/pitfalls.md, "Wrappers around engine
 -- functions"). With VANILLA_SCRIPTS, also runs every vanilla LoadPackages call written with literal arguments.
 --
 -- Usage: ~/.local/lua52/bin/lua tools/test_package_hooks.lua [VANILLA_SCRIPTS]

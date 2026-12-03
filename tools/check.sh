@@ -46,8 +46,8 @@ if has uv; then ok "uv"
 else miss "uv (runs the build's Python scripts)" "curl -LsSf https://astral.sh/uv/install.sh | sh   (or: brew install uv)"
 fi
 if [[ -x "$LUA" ]] && "$LUA" -v 2>&1 | grep -q "Lua $LUA_VERSION"; then ok "Lua $LUA_VERSION at $LUA"
-elif [[ -x "$LUA" ]]; then miss "Lua $LUA_VERSION at $LUA (found: $("$LUA" -v 2>&1))" "README \"Install from scratch\", step 3"
-else miss "Lua $LUA_VERSION at $LUA" "README \"Install from scratch\", step 3"
+elif [[ -x "$LUA" ]]; then miss "Lua $LUA_VERSION at $LUA (found: $("$LUA" -v 2>&1))" "docs/install.md, step 3"
+else miss "Lua $LUA_VERSION at $LUA" "docs/install.md, step 3"
 fi
 
 section "Games (Steam)"
@@ -55,7 +55,7 @@ if [[ -x "$GAME_EXE" ]]; then
   uuid="$(dwarfdump --uuid "$GAME_EXE" 2>/dev/null | awk '{print $2}')"
   if [[ "$uuid" == "$GAME_UUID" ]]; then ok "Hades II, build $uuid (the one enginepatch supports)"
   else miss "Hades II build $GAME_UUID (installed: ${uuid:-unknown})" \
-    "a different Hades II build needs new addresses in enginepatch/enginepatch.c (README Pitfalls, \"Launching\")"
+    "a different Hades II build needs new addresses in enginepatch/enginepatch.c (docs/pitfalls.md, \"Launching\")"
   fi
 else miss "Hades II at $STEAM/Hades II" "install it from Steam"
 fi
@@ -71,21 +71,21 @@ if [[ -f "$mod/src/main.lua" && -d "$mod/data/Content" ]]; then
   else warn "Hades-II-HadesBiomes is at ${commit:0:8}, not the tested ${MOD_COMMIT:0:8}" \
     "fine if you meant to try another version; git -C \"$mod\" checkout ${MOD_COMMIT:0:8} to go back"
   fi
-else miss "Hades-II-HadesBiomes (the mod, with src/ and data/)" "README \"Install from scratch\", step 4"
+else miss "Hades-II-HadesBiomes (the mod, with src/ and data/)" "docs/install.md, step 4"
 fi
 if [[ -f "$DEPS_PARENT/LuLPeg/lulpeg.lua" ]]; then
   commit="$(git_commit "$DEPS_PARENT/LuLPeg")"
   if [[ "$commit" == "$LULPEG_COMMIT" ]]; then ok "LuLPeg at ${LULPEG_COMMIT:0:7}"
   else warn "LuLPeg is at ${commit:0:7}, not ${LULPEG_COMMIT:0:7}" "git -C \"$DEPS_PARENT/LuLPeg\" checkout ${LULPEG_COMMIT:0:7}"
   fi
-else miss "LuLPeg/lulpeg.lua" "README \"Install from scratch\", step 4"
+else miss "LuLPeg/lulpeg.lua" "docs/install.md, step 4"
 fi
 lpeg_so="$DEPS_PARENT/lpeg-1.0.2/lpeg.so"
 if [[ -f "$lpeg_so" ]] && [[ -x "$LUA" ]] && \
     "$LUA" -e "assert(package.loadlib('$lpeg_so', 'luaopen_lpeg'))()" >/dev/null 2>&1; then
   ok "native LPeg (lpeg-1.0.2/lpeg.so loads)"
-elif [[ -f "$lpeg_so" ]]; then warn "lpeg-1.0.2/lpeg.so doesn't load in Lua $LUA_VERSION" "rebuild it: README \"Install from scratch\", step 6"
-else warn "no native LPeg: optional, builds take ~3.5 min instead of ~40 s" "README \"Install from scratch\", step 6"
+elif [[ -f "$lpeg_so" ]]; then warn "lpeg-1.0.2/lpeg.so doesn't load in Lua $LUA_VERSION" "rebuild it: docs/install.md, step 6"
+else warn "no native LPeg: optional, builds take ~3.5 min instead of ~40 s" "docs/install.md, step 6"
 fi
 
 section "Thunderstore packages in $THUNDERSTORE_DIR"
