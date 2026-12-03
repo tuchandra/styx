@@ -158,3 +158,8 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 
 - **Change:** `enginepatch.c` (1,700 lines) became one file per fix plus `common.c` (logging, patching helpers) and `main.c` (env docs, observer, `init`). Every game address moved to `addresses.h`, including one that was inline in the text-buffer self-check.
 - **Checked offline:** every non-blank line of the old file appears once in the new files, apart from includes, declarations and the address move. Imports are unchanged, and the only new exported symbols are the shared helpers and `install_*` functions. No warnings with `-Wall -Wextra -Wmissing-prototypes -Wshadow`.
+
+## Debug switches split out of the modloader (12-02)
+
+- **Change:** the `debug.lua` wrappers (`startRoom`, hero boost, outline/flash, Cauldron explainer; ~200 lines) moved from `modloader.lua` to `modloader/debug_switches.lua`. `modloader.lua` loads it from `ModloaderRoot`, where the build copies it. The desktop tests point `ModloaderRoot` at a scratch folder, so they fall back to the folder `modloader.lua` was loaded from.
+- **Checked:** both desktop tests pass, the build's check pass runs the wrappers (0 failures), and a launch to the menu booted the modloader with no Lua errors.

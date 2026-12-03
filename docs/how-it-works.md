@@ -62,6 +62,7 @@ Three pieces stand in for Hell2Modding.
 | `tools/test_package_hooks.lua` | Offline check of the modloader's `LoadPackages` wrapper, including every vanilla call with literal arguments |
 | `install.sh` | `build` (offline), `apply`, `revert`, `log` (grep the game log) |
 | `modloader/modloader.lua` | The modloader, the Lua side of Hell2Modding |
+| `modloader/debug_switches.lua` | The `debug.lua` switches ([Debug switches](settings-and-debugging.md#debug-switches)); loaded by `modloader.lua`, copied next to it by the build |
 | `tools/offline.lua` | The offline `install`, `runtime` and `check` passes; `ZJ_PROBE`/`ZJ_SCRIPTS` ([Debug switches](settings-and-debugging.md#debug-switches)) |
 | `tools/build_allowlist.lua` | The stated reason for every difference from Hell2Modding the build accepts ([Pitfalls](pitfalls.md), "Build checks") |
 | `tools/build_modloader.py` | Builds the modloader folder: plugins, recorded files, indexes |

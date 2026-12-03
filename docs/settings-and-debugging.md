@@ -27,7 +27,7 @@ return { outlineEnemies = true, flashEnemies = true }
 - `heroHealth = 1000, heroMana = 1000`: at every run start, Melinoë's max life and magic go up to those values (full), through the same hidden traits a max-life or max-magic reward adds. With `startRoom`, a boss can be fought without boons.
 - `explainItems = { "<WorldUpgrade name>", … }`: when the Cauldron opens, log whether each of those incantations' requirements passes (`ModloaderLog_debug_explain_…`). Note the Cauldron also reveals at most 3 new items per tab per night.
 
-The modloader reads the file at each run start, unit spawn and Cauldron opening, so edits apply while the game runs. Delete the file to turn everything off. The first use of each switch per unit type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws.
+The code is in `modloader/debug_switches.lua`. The modloader reads the file at each run start, unit spawn and Cauldron opening, so edits apply while the game runs. Delete the file to turn everything off. The first use of each switch per unit type is logged (`ModloaderLog_debug_switch_…`), which shows the call was made even if nothing draws.
 
 **enginepatch switches** (environment variables for `./play.sh` or `tools/launch.sh`):
 - `ENGINEPATCH_BINK_TEST=flash:RRGGBBAA` or `outline`: draws every plain Bink draw as a flash in that colour, or as an outline (of the luma plane). The main menu's background is a Bink movie, so this checks both shader paths without playing.

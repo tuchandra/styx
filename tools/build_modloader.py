@@ -45,6 +45,7 @@ logger.add(
 )
 
 MODLOADER_LUA = Path(__file__).resolve().parent.parent / "modloader" / "modloader.lua"
+DEBUG_SWITCHES_LUA = MODLOADER_LUA.with_name("debug_switches.lua")
 # Not needed at runtime.
 SKIP_SUFFIXES = {".png", ".md"}
 SKIP_NAMES = {"LICENSE", "manifest.json"}
@@ -151,6 +152,7 @@ def build(
         shutil.rmtree(out_dir)
     (out_dir / "vfs").mkdir(parents=True)
     shutil.copy2(MODLOADER_LUA, out_dir / "modloader.lua")
+    shutil.copy2(DEBUG_SWITCHES_LUA, out_dir / "debug_switches.lua")
     shutil.copy2(lpeg, out_dir / "lulpeg.lua")
 
     vfs: dict[str, str] = {}
