@@ -163,3 +163,10 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 
 - **Change:** the `debug.lua` wrappers (`startRoom`, hero boost, outline/flash, Cauldron explainer; ~200 lines) moved from `modloader.lua` to `modloader/debug_switches.lua`. `modloader.lua` loads it from `ModloaderRoot`, where the build copies it. The desktop tests point `ModloaderRoot` at a scratch folder, so they fall back to the folder `modloader.lua` was loaded from.
 - **Checked:** both desktop tests pass, the build's check pass runs the wrappers (0 failures), and a launch to the menu booted the modloader with no Lua errors.
+
+## Dream Dive Tweaks (12-02)
+
+- **Added:** zerp-DreamDiveTweaks 1.16.1 and the three dependencies it adds (Resources_In_Chaos_Trials, BoonOverflowFix, MultiDressHelper), pinned in `deps.sh`. All pure Lua. Their only Hell2Modding calls the modloader didn't cover were ImGui menu ones, which never run here; `rom.ImGuiSliderFlags` was added to the stub tables.
+- **Lovely patches** are now found like lovely-lib (`PatchTable::load`): every plugin's `lovely/*.toml`, plugins sorted by lowercased name. `install.sh` used to list three folders by hand, ZJ first; ZJ's patches give byte-identical scripts in the new order. The new mods patch `CostumeLogic.lua`, `TraitLogic.lua` and `TraitTrayLogic.lua`, so the changed-scripts list now comes from the patch targets and is saved for `revert`.
+- **Checked offline:** check pass clean (0 unexplained skips); a probe of ModUtil's registry showed Dream Dive Tweaks registered, ZJ detected and 12 regions allowed. Its sjson hook path uses backslashes, which the modloader already normalises like Hell2Modding's `check_path`.
+- **Launcher:** one tab per mod, two columns, wider window. Settings can be numbers (Regions 2–12) and default to on; old `settings.json` files migrate. Every launcher key and default was checked against the build's `config_values.lua`.

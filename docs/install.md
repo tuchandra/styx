@@ -27,7 +27,7 @@
      && git checkout -q FETCH_HEAD && cd ..
    git clone https://github.com/pygy/LuLPeg.git && git -C LuLPeg checkout -q f07f5be
    ```
-5. **The mod's 13 dependencies,** from Thunderstore:
+5. **The 17 Thunderstore packages** (the mod's 13 dependencies, and Dream Dive Tweaks with the 3 it adds):
    ```
    mac-port-spike/tools/fetch_deps.sh
    ```
@@ -43,7 +43,7 @@
 7. **Check:** `mac-port-spike/tools/check.sh` lists anything still missing or at the wrong version, and how to fix it. `install.sh build` runs it first too.
 8. **Build and install** (below). Then optionally build the launcher with `mac-port-spike/launcher/build.sh`.
 
-The result, in `~/code/hades/`: `mac-port-spike/`, `Hades-II-HadesBiomes/`, `thunderstore-deps/` (13 folders), `LuLPeg/` and `lpeg-1.0.2/`.
+The result, in `~/code/hades/`: `mac-port-spike/`, `Hades-II-HadesBiomes/`, `thunderstore-deps/` (17 folders), `LuLPeg/` and `lpeg-1.0.2/`.
 
 **Build and install,** in `mac-port-spike/`, with the game closed:
 

@@ -26,7 +26,7 @@ LUA="$HOME/.local/lua52/bin/lua"
 LPEG_URL="https://www.inf.puc-rio.br/~roberto/lpeg/lpeg-1.0.2.tar.gz"
 LPEG_SHA256="48d66576051b6c78388faad09b70493093264588fcd0f258ddaab1cdd4a15ffe"
 
-# The mod's dependencies from Thunderstore: "namespace name version sha256-of-the-zip". These are the newest
+# Thunderstore packages (the mod's dependencies, then other mods): "namespace name version sha256-of-the-zip". These are the newest
 # versions, not the mod's listed minimums, which conflict (docs/history.md, stage 7). Each unzips into
 # thunderstore-deps/<namespace>-<name>-<version>/. Checksums of the downloads on 2026-11-28 (stable across downloads).
 THUNDERSTORE_PACKAGES=(
@@ -43,6 +43,11 @@ THUNDERSTORE_PACKAGES=(
   "NikkelM Cosmetics_API 3.0.2 f25e8daaf35bf4913a7b70408807e84a9c1f2ddea49b8670c8efc0c4f42a2406"
   "NikkelM Music_Maker_API 1.1.0 3f2785171c653413c7417ee0384ac7036407011cc831bffcd8b0c10798860e18"
   "NikkelM Hades_OST_for_the_Music_Maker 1.5.4 fb3888ad3bf31b307360d77e6881ff4e0c9f2afb4268a636dc6ca97d525d2edd"
+  # Dream Dive Tweaks (longer Dream Dives, 12 regions with ZJ) and the dependencies it adds; checksums of 2026-12-02.
+  "zerp DreamDiveTweaks 1.16.1 626553e3e0cb002f473f9e55622540dc9b6462b49cebf456820961108901b37a"
+  "NikkelM Resources_In_Chaos_Trials 1.1.0 3f1573f5739814ea247959d6414ba47462e84f7b25cd85f87b791d9e96cde6a9"
+  "zerp BoonOverflowFix 1.0.2 1912419e752cc62f1dc14719fae2d8ab7ffddd529748ca1af28a4ed99a84147b"
+  "zerp MultiDressHelper 1.0.1 05f014af983ceb66d9960eb407e19807b4ce98917c679656a28e145a93135354"
 )
 THUNDERSTORE_DIR="$DEPS_PARENT/thunderstore-deps"
 

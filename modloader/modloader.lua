@@ -367,7 +367,7 @@ rom.ImGui = setmetatable( {}, { __index = function( _, key )
 	return stub( "rom.ImGui." .. tostring( key ) )
 end } )
 for _, name in ipairs( { "ImGuiCol", "ImGuiTreeNodeFlags", "ImGuiWindowFlags", "ImGuiCond", "ImGuiKey",
-	"ImGuiInputTextFlags", "ImGuiStyleVar", "ImGuiComboFlags", "ImGuiSelectableFlags" } ) do
+	"ImGuiInputTextFlags", "ImGuiStyleVar", "ImGuiComboFlags", "ImGuiSelectableFlags", "ImGuiSliderFlags" } ) do
 	rom[name] = setmetatable( {}, { __index = function() return 0 end } )
 end
 

@@ -8,7 +8,7 @@ _These paragraphs were written by a human._
 
 ---
 
-[Zagreus' Journey](https://thunderstore.io/c/hades-ii/p/NikkelM/Zagreus_Journey/) (NikkelM) brings Hades 1's regions into Hades II. It's built on Hell2Modding, a Windows-only native mod loader. This repo runs the unchanged mod (1.3.1) and its 13 dependencies on the native Mac Steam build. Each Hell2Modding feature the mod uses gets its Mac equivalent. The game's executable is never changed on disk: enginepatch patches it in memory at launch.
+[Zagreus' Journey](https://thunderstore.io/c/hades-ii/p/NikkelM/Zagreus_Journey/) (NikkelM) brings Hades 1's regions into Hades II. It's built on Hell2Modding, a Windows-only native mod loader. This repo runs the unchanged mod (1.3.1) and its 13 dependencies on the native Mac Steam build, plus [Dream Dive Tweaks](https://thunderstore.io/c/hades-ii/p/zerp/DreamDiveTweaks/) (zerp) for Dream Dives of up to 12 regions. Each Hell2Modding feature the mod uses gets its Mac equivalent. The game's executable is never changed on disk: enginepatch patches it in memory at launch.
 
 A full run works: all four Hades 1 regions with their bosses, the surface ending, Hades 1 voices and music, all text, and the ported keepsakes. Details, known gaps and next steps: [docs/status.md](docs/status.md).
 
@@ -29,7 +29,7 @@ To uninstall: `./install.sh revert` (first read the run-checkpoint note in [Pitf
 
 **With the launcher app:** `launcher/build.sh` once (or after changing it), then `open launcher/ZJLauncher.app`. Keep the app inside this repo: it finds the scripts by walking up from its own location.
 - **Play** backs up the saves, then runs `play.sh`. **Close game** runs `tools/launch.sh quit`.
-- **Mod settings**: the toggles from the mod's config ([Settings](docs/settings-and-debugging.md)).
+- **Mod settings**: one tab each for Zagreus' Journey and Dream Dive Tweaks, including the number of Dream Dive regions ([Settings](docs/settings-and-debugging.md)).
 - **Install**: build and install, rebuild and reinstall, or remove (`install.sh`). The output appears in the log box.
 
 **From the terminal:**

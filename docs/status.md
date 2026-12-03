@@ -18,12 +18,14 @@ Last updated 2026-11-29. Open work is under [Next steps](#next-steps).
 
 **Same as on Windows (not port issues):** `ZagreusField_3936` ("I do not appreciate that!", Hydra fight) logs FMOD error 74: it isn't in Hades II's Zagreus voice bank, the mod's banks, or the mod's list of usable Zagreus lines (`ZagreusFieldVoicelines.lua`). The mod's newly written lines (`/VO/Modsnikkelmhadesbiomescustom*`) also log error 74; they have no recording on PC either, the cue names only key the text.
 
+**Installed, not yet played (2026-12-02):** Dream Dive Tweaks 1.16.1. The offline build loads it with ZJ detected (12 regions allowed), and it reaches the main menu.
+
 **Untested:** the launcher's mod settings, other weapons and keepsakes in these regions, the max-bond keepsake stickers, the Erebus challenge rooms, and runs past the first clear (the mod's later story and its Dream Dive integration).
 
 ## Next steps
 
-1. **Test the launcher's mod settings in the game,** e.g. Goddess Mode (lower enemy health and armour). They apply at the next launch.
+1. **Play a long Dream Dive** with Dream Dive Tweaks: set Regions to 8 or 12 in the launcher's Dream Dive Tweaks tab, then start a Dream Dive from the Crossroads. This also tests the launcher's settings in game.
 2. **Tell NikkelM about the port** on the mod's Discord, and mention `ZagreusField_3936` (above, "Same as on Windows").
 3. **Check the text-order and `LoadPackages` fixes in game** (installed 2026-12-01), and that tethers and outlines still work after the enginepatch split (2026-12-02; it passed a launch to the menu): die to Chronos once to check the death taunt plays, and check that an equipped Evergreen Acorn shows its name in the keepsake rack mid-run. Report the GodsAPI bug upstream (issue draft and diff: `docs/upstream-godsapi-keepsake-text-order.md`).
 4. **Find why some graphics break late in a session** ([Pitfalls](pitfalls.md), "Drawing"). Note when it starts (room count, time, which biomes). Then compare one long session with `ENGINEPATCH_NO_BINK=1`, and if possible one on vanilla Hades II.
-5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives (including `../hades2-mac-mods`' 8- and 12-region dives, which must be applied with the mod reverted).
+5. **More play:** runs past the first clear (the mod's story continues), other weapons, the Erebus challenge rooms, Dream Dives. `../hades2-mac-mods`' own dream-dive patches (`dream_length` and others, partly ported from Dream Dive Tweaks) aren't needed now and shouldn't be combined with it.
