@@ -18,9 +18,9 @@ end
 
 local root = dir .. "/Scripts/Modloader"
 os.execute( "mkdir -p '" .. root .. "'" )
-write( root .. "/config_values.lua", [[return { ["Mod.cfg"] = { ["config|a"] = false, ["config|b"] = 1 } }]] )
+write( root .. "/config_values.lua", [[return { ["Mod.cfg"] = { ["config|a"] = false, ["config|b"] = 1, ["config|n"] = 4 } }]] )
 local settings = dir .. "/settings.lua"
-write( settings, [[return { config = { ["Mod.cfg"] = { ["config|a"] = true } } }]] )
+write( settings, [[return { config = { ["Mod.cfg"] = { ["config|a"] = true, ["config|n"] = 12 } } }]] )
 
 ModloaderEmit = function( msg ) print( "modloader | " .. msg ) end
 function LoadPackages() end
@@ -32,6 +32,7 @@ local S = Modloader
 
 check( "config overlay replaces a saved value", S.configValues["Mod.cfg"]["config|a"] == true )
 check( "config overlay keeps other values", S.configValues["Mod.cfg"]["config|b"] == 1 )
+check( "config overlay replaces a number (Dream Dive Tweaks' region count)", S.configValues["Mod.cfg"]["config|n"] == 12 )
 
 local seen
 local doorOverrides = { Keep = 1 }

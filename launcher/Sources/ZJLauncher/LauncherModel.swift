@@ -33,8 +33,13 @@ final class LauncherModel: ObservableObject {
         if now != status { status = now }
     }
 
-    func setOption(_ key: String, _ on: Bool) {
-        if on { settings.enabled.insert(key) } else { settings.enabled.remove(key) }
+    func setToggle(_ option: ModOption, _ on: Bool) {
+        settings.toggles[option.id] = on
+        save()
+    }
+
+    func setNumber(_ option: ModOption, _ value: Int) {
+        settings.numbers[option.id] = value
         save()
     }
 

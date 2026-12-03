@@ -14,6 +14,7 @@ struct ContentView: View {
     @StateObject private var model = LauncherModel()
     @State private var confirmRemove = false
     @State private var confirmClose = false
+    @State private var settingsTab = ModOptions.sections[0].title
     private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -28,7 +29,7 @@ struct ContentView: View {
                 playButtons
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        optionsCard
+                        optionsCards
                         installCard
                     }
                 }
@@ -84,33 +85,61 @@ struct ContentView: View {
         }
     }
 
-    private var optionsCard: some View {
-        Card(title: "Mod settings", note: model.status.running
-             ? "The game reads these when it starts: changes apply next launch."
-             : "The settings the mod shows in Hell2Modding's menu. Read when the game starts.") {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(ModOptions.groups) { group in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(group.title.uppercased()).font(.caption2.weight(.semibold)).tracking(1.5)
-                            .foregroundStyle(Theme.goldDim)
-                        if let note = group.note {
-                            Text(note).font(.caption2).foregroundStyle(Theme.ember)
-                        }
-                        ForEach(group.options) { option in
-                            Toggle(isOn: Binding(get: { model.settings.enabled.contains(option.key) },
-                                                 set: { model.setOption(option.key, $0) })) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(option.title).font(.callout)
-                                    Text(option.detail).font(.caption).foregroundStyle(.secondary)
+    /// One tab per mod; within a tab, the setting groups in two columns.
+    private var optionsCards: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Settings", selection: $settingsTab) {
+                ForEach(ModOptions.sections) { section in Text(section.title).tag(section.title) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            ForEach(ModOptions.sections.filter { $0.title == settingsTab }) { section in
+                Card(title: "\(section.title) settings", note: [section.note, model.status.running
+                     ? "The game reads these when it starts: changes apply next launch."
+                     : "The settings the mod shows in Hell2Modding's menu. Read when the game starts."]
+                     .compactMap { $0 }.joined(separator: " ")) {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 18, alignment: .top),
+                                        GridItem(.flexible(), spacing: 18, alignment: .top)],
+                              alignment: .leading, spacing: 14) {
+                        ForEach(section.groups) { group in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(group.title.uppercased()).font(.caption2.weight(.semibold)).tracking(1.5)
+                                    .foregroundStyle(Theme.goldDim)
+                                if let note = group.note {
+                                    Text(note).font(.caption2).foregroundStyle(Theme.ember)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                ForEach(group.options) { option in optionRow(option) }
                             }
-                            .toggleStyle(.switch)
-                            .tint(Theme.green)
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func optionRow(_ option: ModOption) -> some View {
+        let label = VStack(alignment: .leading, spacing: 1) {
+            Text(option.title).font(.callout)
+            if !option.detail.isEmpty {
+                Text(option.detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        switch option.kind {
+        case .toggle:
+            Toggle(isOn: Binding(get: { model.settings.isOn(option) }, set: { model.setToggle(option, $0) })) { label }
+                .toggleStyle(.switch)
+                .tint(Theme.green)
+        case let .number(_, range, step, unit):
+            HStack {
+                label
+                Text("\(model.settings.number(option))\(unit)").font(.callout.monospacedDigit()).foregroundStyle(Theme.gold)
+                Stepper("", value: Binding(get: { model.settings.number(option) }, set: { model.setNumber(option, $0) }),
+                        in: range, step: step)
+                    .labelsHidden()
             }
         }
     }

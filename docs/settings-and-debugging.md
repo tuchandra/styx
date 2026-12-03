@@ -2,12 +2,14 @@
 
 ## Changing the mod's settings
 
-The settings are the ones in `../Hades-II-HadesBiomes/src/config.lua`:
+The launcher has a tab per mod. Zagreus' Journey's settings are the ones in `../Hades-II-HadesBiomes/src/config.lua`:
 - Gameplay: keep the Hades 1 regions out of Dream Dives.
 - Accessibility: Goddess Mode (lower enemy health and armour), and fade to black instead of white before Hades.
 - Speedrunning options.
 - Cheats: unlock incantations, cosmetics or keepsakes.
 - Debugging.
+
+Dream Dive Tweaks' are from its `config.lua` and in-game menu (`imgui.lua`), with the menu's ranges: the number of regions (2–12; 12 needs Zagreus' Journey's regions in the pool, otherwise 8), the region pool, gameplay and misc tweaks. Left at their defaults: the custom region order and endless-mode scaling (past 12 regions). Its biome pool settings take effect on the next run from the Crossroads.
 
 The build's values (all defaults) are in `Content/Scripts/Modloader/config_values.lua`. On top of those, the **launcher** writes `~/Library/Application Support/ZagreusJourneyMac/settings.lua` (and its own `settings.json`). That file is outside `Content`, so it survives `apply` and can change while the game runs. `install.sh apply` puts its path in `ModloaderSettings` on the `Main.lua` hook line.
 - **Mod settings** in it override `config_values.lua` when the plugins load, so they take effect at the next launch. They're all read by the mod's Lua at runtime, so no rebuild is needed. The launcher leaves out the debugging section and the fresh-file speedrun option (it can break a real save's progression).
