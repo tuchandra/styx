@@ -63,6 +63,8 @@ To uninstall: `./install.sh revert` (first read the run-checkpoint note in [Pitf
 
 ## Credits and licenses
 
+This repo's code is licensed under [GPL-3.0](LICENSE). The modloader runs alongside the mod's GPL-3.0 plugins.
+
 The repo contains only our code: the modloader, the build and install scripts, enginepatch and the launcher. The mod, its dependencies and the game assets stay in their own folders, and the build reads them from there. Never commit game files or build output.
 
 - The mod: GPL-3.0, with an exclusion notice for all Supergiant assets.
