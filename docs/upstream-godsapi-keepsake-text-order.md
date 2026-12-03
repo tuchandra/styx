@@ -1,6 +1,6 @@
 # GodsAPI: keepsake text order (upstream report)
 
-Draft issue for https://github.com/excellent-ae/zannc-GodsAPI. Not posted yet. Background is in `history.md`, "Keepsake names"; our build's workaround is in README Pitfalls ("Text entries need their `InheritFrom` parent listed earlier").
+Draft issue for https://github.com/excellent-ae/zannc-GodsAPI. Not posted yet. Background is in `history.md`, "Keepsake names"; our build's workaround is in [Pitfalls](pitfalls.md) ("Text entries need their `InheritFrom` parent listed earlier").
 
 ## Issue
 
