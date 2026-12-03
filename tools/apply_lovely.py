@@ -17,8 +17,12 @@ lovely-lib does as the engine loads them (../lovely-lib, commit 19f5a98, crates/
 One difference: payload lines get the target file's own line ending, so CRLF files stay CRLF.
 Fails if a patch matches fewer times than `times` asks for (lovely only warns).
 
+Patch files are found like lovely-lib's PatchTable::load (lib.rs): each plugin's `lovely/*.toml`, plugins in
+case-insensitive order of their folder name (`Namespace-Name` in a Hell2Modding profile), files likewise.
+
 Usage:
-    uv run tools/apply_lovely.py SCRIPTS_DIR TOML...
+    uv run tools/apply_lovely.py apply SCRIPTS_DIR PLUGIN_DIR...   # patch the scripts on disk
+    uv run tools/apply_lovely.py targets PLUGIN_DIR...             # print the scripts the patches change
 """
 
 import argparse
@@ -28,6 +32,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from build_modloader import read_plugin
 from loguru import logger
 
 logger.remove()
@@ -122,13 +127,30 @@ def apply(patch: PatternPatch, lines: list[str], eol: str) -> int:
     return len(matches)
 
 
+def lovely_files(plugin_dirs: list[Path]) -> list[Path]:
+    plugins = sorted((read_plugin(d) for d in plugin_dirs), key=lambda p: p.guid.lower())
+    files = []
+    for plugin in plugins:
+        lovely_dir = plugin.source / "lovely"
+        if lovely_dir.is_dir():
+            files += sorted(lovely_dir.glob("*.toml"), key=lambda f: f.name.lower())
+    return files
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("scripts_dir", type=Path)
-    parser.add_argument("tomls", type=Path, nargs="+")
+    sub = parser.add_subparsers(dest="command", required=True)
+    apply_cmd = sub.add_parser("apply")
+    apply_cmd.add_argument("scripts_dir", type=Path)
+    apply_cmd.add_argument("plugins", type=Path, nargs="+")
+    targets_cmd = sub.add_parser("targets")
+    targets_cmd.add_argument("plugins", type=Path, nargs="+")
     args = parser.parse_args()
 
-    patches = [p for toml in args.tomls for p in read_patches(toml)]
+    patches = [p for toml in lovely_files(args.plugins) for p in read_patches(toml)]
+    if args.command == "targets":
+        print("\n".join(sorted({p.target for p in patches})))
+        return
     # lovely sorts patches by manifest priority; within a priority, file order.
     patches.sort(key=lambda p: p.priority)
     for target in sorted({p.target for p in patches}):

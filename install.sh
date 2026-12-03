@@ -34,11 +34,6 @@ for entry in "${THUNDERSTORE_PACKAGES[@]}"; do
 done
 PLUGINS+=("$MOD")
 OST_DIR="$(dep_dir NikkelM Hades_OST_for_the_Music_Maker)"
-LOVELY=(
-  "$MOD"/src/lovely/*.toml
-  "$(dep_dir NikkelM Cosmetics_API)"/plugins/lovely/*.toml
-  "$(dep_dir zannc KeepsakeExtender)"/plugins/lovely/*.toml
-)
 # Languages to install the mod's text for (space-separated; empty for none; default: all 15). Other languages keep
 # vanilla text. The mod's text overflows the engine's string-intern table, and Russian nearly fills its text buffer,
 # unless enginepatch enlarges them, so launch with ./play.sh (docs/pitfalls.md). Each language reached the main menu
@@ -49,8 +44,10 @@ read -ra TEXT_LANGS <<< "${ZJ_TEXT_LANGS-$ALL_TEXT_LANGS}"
 # English that fits is '/Z_ModsNikkelMHadesBiomes[A-Za-z]+\.[a-zA-Z-]+\.sjson$|Z_CodexText|Z_HelpText'
 # (no dialogue, codex or help text), and even then a profile load hangs.
 ZJ_TEXT_EXCLUDE="${ZJ_TEXT_EXCLUDE-}"
-# Lovely targets plus the two scripts the engine loads directly. Originals go to $STATE/orig/Scripts/.
-MODIFIED=(Main.lua RoomLogic.lua CombatLogic.lua EncounterLogic.lua EventPresentation.lua FamiliarCostumeLogic.lua
+# Scripts apply changes: the two the engine loads directly (hook lines), plus every Lovely patch target. Apply saves the
+# list as $STATE/modified.txt and the originals in $STATE/orig/Scripts/; revert restores that list.
+# Installs from before modified.txt existed used this fixed list.
+LEGACY_MODIFIED=(Main.lua RoomLogic.lua CombatLogic.lua EncounterLogic.lua EventPresentation.lua FamiliarCostumeLogic.lua
   FamiliarCostumePresentation.lua KeepsakeLogic.lua MetaUpgradeCardScreenLogic.lua MetaUpgradeCardScreenPresentation.lua)
 
 require_not_running() {
@@ -191,6 +188,10 @@ apply() {
   mkdir -p "$STATE/orig/Scripts"
   # Revert checks Content against this (tools/content_snapshot.py), so it's taken before anything changes.
   (cd "$HERE" && uv run -q tools/content_snapshot.py take "$CONTENT" "$STATE/content-snapshot.json")
+  { echo Main.lua; echo RoomLogic.lua; (cd "$HERE" && uv run -q tools/apply_lovely.py targets "${PLUGINS[@]}"); } \
+    | awk '!seen[$0]++' > "$STATE/modified.txt"
+  local MODIFIED
+  read -ra MODIFIED <<< "$(tr '\n' ' ' < "$STATE/modified.txt")"
   for f in "${MODIFIED[@]}"; do
     cp -p "$CONTENT/Scripts/$f" "$STATE/orig/Scripts/$f"
   done
@@ -205,7 +206,7 @@ apply() {
   echo "Placing $(wc -l < "$STATE/placements.tsv" | tr -d ' ') of $(wc -l < "$BUILD/staging/placements.tsv" | tr -d ' ') files (text: ${ZJ_TEXT_LANGS-all})"
   (cd "$HERE" && uv run -q tools/place_files.py apply "$STATE/placements.tsv" "$CONTENT" "$STATE/placed")
   cp -Rp "$BUILD/Modloader" "$MODLOADER_DIR"
-  (cd "$HERE" && uv run -q tools/apply_lovely.py "$CONTENT/Scripts" "${LOVELY[@]}")
+  (cd "$HERE" && uv run -q tools/apply_lovely.py apply "$CONTENT/Scripts" "${PLUGINS[@]}")
 
   # Hell2Modding loads plugins just before Main.lua runs, then fires pre-import for it.
   add_line top "$CONTENT/Scripts/Main.lua" \
@@ -224,6 +225,8 @@ revert() {
     rm -rf "$CONTENT/Scripts/Modloader"
   fi
   (cd "$HERE" && uv run -q tools/place_files.py revert "$CONTENT" "$STATE/placed")
+  local MODIFIED=("${LEGACY_MODIFIED[@]}")
+  [[ -f "$STATE/modified.txt" ]] && read -ra MODIFIED <<< "$(tr '\n' ' ' < "$STATE/modified.txt")"
   for f in "${MODIFIED[@]}"; do
     [[ -f "$STATE/orig/Scripts/$f" ]] && cp -p "$STATE/orig/Scripts/$f" "$CONTENT/Scripts/$f"
   done

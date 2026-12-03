@@ -9,7 +9,7 @@ Three pieces stand in for Hell2Modding.
    - A last pass loads the finished bundle with only in-game file access, to check it.
 2. **The install** (`./install.sh apply`):
    - It hard-links the mod's files and the copied Hades 1 files into the game's `Content` folder (about 1,400 files, no extra disk) and swaps in the hooked data files.
-   - It adds `Content/Scripts/Modloader/`, applies the Lovely patches (source edits to 8 game scripts) and adds one hook line each to the top and bottom of `Main.lua` and `RoomLogic.lua`.
+   - It adds `Content/Scripts/Modloader/`, applies the Lovely patches (source edits to 11 game scripts), found like lovely-lib does: every plugin's `lovely/*.toml`, plugins sorted by name. The list of changed scripts is saved in `install/state/modified.txt` for `revert` and adds one hook line each to the top and bottom of `Main.lua` and `RoomLogic.lua`.
    - It records the originals, so `revert` restores everything. Before changing anything it takes a snapshot of `Content` (`tools/content_snapshot.py`: SHA-256 of `Scripts/` and `Game/`, path and size of the rest), and `revert` fails if `Content` doesn't match it afterwards. It names the differing files and keeps the originals in `install/state-failed-<timestamp>/`.
 3. **At launch** (`./play.sh`):
    - **The modloader** (`modloader/modloader.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
