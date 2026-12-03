@@ -32,6 +32,11 @@ To uninstall: `./install.sh revert` (first read the run-checkpoint note in [Pitf
 - **Mod settings**: one tab each for Zagreus' Journey and Dream Dive Tweaks, including the number of Dream Dive regions ([Settings](docs/settings-and-debugging.md)).
 - **Install**: build and install, rebuild and reinstall, or remove (`install.sh`). The output appears in the log box.
 
+<p>
+  <img src="docs/images/launcher-zagreus-journey.png" alt="Launcher, Zagreus' Journey settings tab" width="49%">
+  <img src="docs/images/launcher-dream-dive-tweaks.png" alt="Launcher, Dream Dive Tweaks settings tab" width="49%">
+</p>
+
 **From the terminal:**
 
 ```
