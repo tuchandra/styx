@@ -4,7 +4,7 @@
 # Usage:
 #   tools/launch.sh start <observe|replace> <log-name> [game options]   # log: enginepatch/logs/<log-name>.log
 #     Game options are /Name=value engine options, added after the defaults below.
-#   ENGINEPATCH_AUDIO=1, ENGINEPATCH_SKIP_BANKS, ENGINEPATCH_SKIP_VOICE: audio diagnostics (see enginepatch/enginepatch.c).
+#   ENGINEPATCH_AUDIO=1, ENGINEPATCH_SKIP_BANKS, ENGINEPATCH_SKIP_VOICE: audio diagnostics (see enginepatch/main.c).
 #   tools/launch.sh quit
 set -euo pipefail
 cd "$(dirname "$0")/.."

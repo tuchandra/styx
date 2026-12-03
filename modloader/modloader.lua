@@ -598,7 +598,7 @@ function S.PreImport( name )
 	fire( S.preImport, name, "pre" )
 end
 -- Packages. Hell2Modding's load_package_overrides_set makes the native sgg::GameAssetManager::LoadPackage load a
--- list in place of one package. On Mac enginepatch does the same (enginepatch/enginepatch.c), from package_overrides.tsv,
+-- list in place of one package. On Mac enginepatch does the same (enginepatch/package_overrides.c), from package_overrides.tsv,
 -- which the offline build writes from S.packageOverrides. That covers every load, including the map group package the
 -- engine loads natively before building a map. Plugins that load a package by its plugins_data path get the bare name
 -- here; install.sh puts the file in Content/Packages.

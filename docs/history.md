@@ -153,3 +153,8 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 
 - **Text order:** the check pass now fails on any text entry before its `InheritFrom` parent, in all 3,288 installed text files (all languages; vanilla has none). With the reorder switched off, it failed on the three keepsake `_Tray` entries GodsAPI put first that run. Its memory figure now covers only the game's load (182 MB); reading every text file had pushed it to 336 MB.
 - **Revert check:** `apply` snapshots `Content` (`tools/content_snapshot.py`, 5,866 files, ~3 s) and `revert` compares (under 1 s). Tested: a clean apply → revert matched; a stray file in `Scripts` made revert fail, list it, and keep the state as `install/state-failed-<timestamp>`.
+
+## enginepatch split into files (12-02)
+
+- **Change:** `enginepatch.c` (1,700 lines) became one file per fix plus `common.c` (logging, patching helpers) and `main.c` (env docs, observer, `init`). Every game address moved to `addresses.h`, including one that was inline in the text-buffer self-check.
+- **Checked offline:** every non-blank line of the old file appears once in the new files, apart from includes, declarations and the address move. Imports are unchanged, and the only new exported symbols are the shared helpers and `install_*` functions. No warnings with `-Wall -Wextra -Wmissing-prototypes -Wshadow`.

@@ -55,7 +55,7 @@ if [[ -x "$GAME_EXE" ]]; then
   uuid="$(dwarfdump --uuid "$GAME_EXE" 2>/dev/null | awk '{print $2}')"
   if [[ "$uuid" == "$GAME_UUID" ]]; then ok "Hades II, build $uuid (the one enginepatch supports)"
   else miss "Hades II build $GAME_UUID (installed: ${uuid:-unknown})" \
-    "a different Hades II build needs new addresses in enginepatch/enginepatch.c (docs/pitfalls.md, \"Launching\")"
+    "a different Hades II build needs new addresses in enginepatch/addresses.h (docs/pitfalls.md, \"Launching\")"
   fi
 else miss "Hades II at $STEAM/Hades II" "install it from Steam"
 fi

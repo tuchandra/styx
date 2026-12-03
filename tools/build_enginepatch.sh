@@ -7,6 +7,6 @@ mkdir -p enginepatch/build
 # FMOD::Studio::System::getEvent comes from the game's libfmodstudio at load time (enginepatch interposes it).
 clang -std=c2x -arch arm64 -dynamiclib -O2 -Wall -Wextra \
   -Wl,-U,__ZNK4FMOD6Studio6System8getEventEPKcPPNS0_16EventDescriptionE \
-  -o enginepatch/build/enginepatch.tmp.dylib enginepatch/enginepatch.c
+  -o enginepatch/build/enginepatch.tmp.dylib enginepatch/*.c
 mv -f enginepatch/build/enginepatch.tmp.dylib enginepatch/build/enginepatch.dylib
 echo "built enginepatch/build/enginepatch.dylib"

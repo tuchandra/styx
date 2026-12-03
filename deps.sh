@@ -5,7 +5,7 @@
 # The folder holding this repo and its neighbours (Hades-II-HadesBiomes/, thunderstore-deps/, LuLPeg/, lpeg-1.0.2/).
 DEPS_PARENT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Hades II build enginepatch's addresses are for (enginepatch/enginepatch.c, kExpectedUUID).
+# Hades II build enginepatch's addresses are for (enginepatch/addresses.h, kExpectedUUID).
 GAME_UUID="35CD2E50-2D78-3A63-835B-3EB1224C6D65"
 
 # Zagreus' Journey (github.com/NikkelM/Hades-II-HadesBiomes): 1.3.1 plus 9 commits.

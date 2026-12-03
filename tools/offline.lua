@@ -745,7 +745,7 @@ else
 	writeAll( STAGING .. "/decoded_index.lua", "return " .. serialize( decodedIndex ) .. "\n" )
 
 	-- rom.data.load_package_overrides_set as the mod leaves it with a valid install, for enginepatch's native
-	-- LoadPackage hook (enginepatch/enginepatch.c): one line per package, then the packages to load in its place.
+	-- LoadPackage hook (enginepatch/package_overrides.c): one line per package, then the packages to load in its place.
 	local overrideLines = {}
 	for name, list in pairs( S.packageOverrides ) do
 		table.insert( overrideLines, name .. "\t" .. table.concat( list, "\t" ) )

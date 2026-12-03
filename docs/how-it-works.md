@@ -13,7 +13,7 @@ Three pieces stand in for Hell2Modding.
    - It records the originals, so `revert` restores everything. Before changing anything it takes a snapshot of `Content` (`tools/content_snapshot.py`: SHA-256 of `Scripts/` and `Game/`, path and size of the rest), and `revert` fails if `Content` doesn't match it afterwards. It names the differing files and keeps the originals in `install/state-failed-<timestamp>/`.
 3. **At launch** (`./play.sh`):
    - **The modloader** (`modloader/modloader.lua`) is Hell2Modding's Lua side, written in Lua. It loads the 14 plugins in dependency order, each in its own environment, provides `rom.*`, fires the import hooks, and serves recorded files.
-   - **enginepatch** (`enginepatch/enginepatch.c`) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
+   - **enginepatch** (`enginepatch/`, one `.c` file per fix) is a dylib injected with `DYLD_INSERT_LIBRARIES`, which the Steam build's entitlements allow. It covers Hell2Modding's native-code (C++) side:
      - it replaces the engine's string table with one 8× larger;
      - it fixes FMOD lookups by GUID;
      - it enlarges one engine function's stack frame, so large attached-obstacle trees don't crash it;
@@ -69,7 +69,7 @@ Three pieces stand in for Hell2Modding.
 | `tools/content_snapshot.py` | Snapshot of `Content` taken by `apply`, compared by `revert` |
 | `tools/apply_lovely.py` | Lovely patches on script files (a port of lovely-lib `19f5a98`) |
 | `tools/add_voice_actors.py` | Adds the mod's voice banks to `Audio.sjson` Actors |
-| `enginepatch/enginepatch.c` | The enginepatch dylib (string table, text buffers, FMOD, package overrides, rendering, tethers, crash fixes). Its environment variables are listed at the top of the file (and under [Debug switches](settings-and-debugging.md#debug-switches)) |
+| `enginepatch/` | The enginepatch dylib, one file per fix: `string_intern.c`, `text_buffers.c`, `audio.c` (FMOD), `package_overrides.c`, `bink_rendering.c`, `sprite_outlines.c`, `tethers.c`, `crash_fixes.c`. Every game address is in `addresses.h`; the patching helpers are in `common.c`. `main.c` lists the environment variables at its top (also under [Debug switches](settings-and-debugging.md#debug-switches)) |
 | `deps.sh` | Every pinned input: Thunderstore packages (with SHA-256), mod and LuLPeg commits, Lua/LPeg downloads, the Hades II build ID |
 | `tools/check.sh` | Checks that everything the build needs is present and at the pinned version; `--quiet` prints only problems |
 | `tools/fetch_deps.sh` | Downloads the Thunderstore packages, checksum-verified |

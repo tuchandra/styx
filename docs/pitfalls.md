@@ -3,7 +3,7 @@
 **Launching**
 - **A Steam launch hangs with the mod installed.** Without enginepatch, the engine's string table (262,144 slots) overflows and loops forever on the title screen. Without the pool options, Lua or FMOD runs out of memory later.
 - **`DYLD_*` variables are stripped by any SIP-protected program** in the launch chain: `nohup` and other `/usr/bin` tools. `launch.sh` runs the game's executable directly. That works with Steam running, and the game doesn't relaunch itself through Steam.
-- **enginepatch is tied to one game build** (UUID `35CD2E50-…`; addresses come from `nm`). After a Hades II update it logs a UUID mismatch and does nothing, so the game hangs as if launched from Steam. The fix is to look up the new addresses. A Steam update or "Verify integrity" can also overwrite installed files, so revert and re-apply afterwards.
+- **enginepatch is tied to one game build** (UUID `35CD2E50-…`; addresses come from `nm`). After a Hades II update it logs a UUID mismatch and does nothing, so the game hangs as if launched from Steam. The fix is to look up the new addresses, all in `enginepatch/addresses.h`, and recheck the expected instructions each fix compares before patching. A Steam update or "Verify integrity" can also overwrite installed files, so revert and re-apply afterwards.
 - **Rebuild enginepatch only with `tools/build_enginepatch.sh`.** It builds to a temp file and renames it into place. Overwriting the dylib a running game has loaded can crash it.
 - **A pass means the engine logged `Launch took`.** The Lua side can finish while the engine hangs afterwards.
 

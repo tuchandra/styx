@@ -4,7 +4,7 @@
 
 1. **Both games, from Steam:** Hades II and Hades (the Mac version). Launch each once.
    - enginepatch only works with one Hades II build. Check you have it: `dwarfdump --uuid ~/Library/Application\ Support/Steam/steamapps/common/Hades\ II/Hades\ II.app/Contents/MacOS/Hades\ II` must print `35CD2E50-2D78-3A63-835B-3EB1224C6D65`.
-   - Any other build needs new addresses in `enginepatch/enginepatch.c` first ([Pitfalls](pitfalls.md), "Launching").
+   - Any other build needs new addresses in `enginepatch/addresses.h` first ([Pitfalls](pitfalls.md), "Launching").
 2. **Tools:** Xcode's command-line tools (`clang`, `swift`) and `uv`. The build's Python scripts use uv, which fetches its own Python.
    ```
    xcode-select --install
