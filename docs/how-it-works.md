@@ -74,6 +74,7 @@ Three pieces stand in for Hell2Modding.
 | `deps.sh` | Every pinned input: Thunderstore packages (with SHA-256), mod and LuLPeg commits, Lua/LPeg downloads, the Hades II build ID |
 | `tools/check.sh` | Checks that everything the build needs is present and at the pinned version; `--quiet` prints only problems |
 | `tools/fetch_deps.sh` | Downloads the Thunderstore packages, checksum-verified |
+| `tools/save_info.py` | Describes a save file (run, room, fear, loadout, boons); read-only |
 | `tools/crash_report.py` | Summarises the newest crash: stack, room, enginepatch log |
 | `tools/build_enginepatch.sh` | Builds enginepatch; safe while the game runs |
 | `tools/launch.sh` | `start <observe\|replace> <log-name> [options]`, `quit` |

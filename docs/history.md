@@ -177,3 +177,9 @@ MacShim ran ENVY, SJSON, Chalk, ReLoad, DemonDaemon, ModUtil and a test plugin i
 - **No low-res option** in any release, commit, branch or issue up to 3.0.18. The engine has its own switch: with `UseLowResAssets` (or auto-detected low RAM or resolution) it reads `Packages/720p`. The mod ships no 720p package, so with that switch the card art would be missing here, because we place packages only in `1080p`. Hell2Modding redirects packages by file name, so the art still shows on PC.
 - **Lua:** only APIs the modloader covers: 73 ModUtil wraps, 7 overrides, `sjson.hook` registered in `on_ready`, backslash paths. No Lovely patches. New dependency: BlueRaja-IncantationsAPI 1.0.0 (pure Lua). It reads `mods['NikkelM-Zagreus_Journey']` when `main.lua` runs, to choose its ZJ patch; our GUID-sorted load order puts ZJ first, as Hell2Modding does. It adds English text only (other languages show missing text, as on PC).
 - **Not yet tried:** a build and load test.
+
+## Save format for a practice mode (12-06)
+
+- **Goal:** a practice mode that keeps chosen room checkpoints (and every retried room) in a registry, browsed from the launcher and played in a dedicated practice slot, so the main profile is never rolled back.
+- **Decoded** the save format offline from a backup ([Engine facts](engine-facts.md), "Save files"): header, Adler-32, LZ4, luabins. `tools/save_info.py` describes a save: run, depth, room, boss, fear ranks, health, weapon, aspect, keepsake and boons with slot, rarity and level. Checked on a boss-room checkpoint, the checkpoint before it and a hub save; all checksums verify.
+- **Not yet tried:** `LoadCheckpoint({})` mid-room, a checkpoint copied into another slot, and how the in-game side asks the launcher to keep a checkpoint (game Lua has no `io`).
