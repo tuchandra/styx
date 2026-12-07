@@ -214,6 +214,7 @@ def main() -> None:
     load.set_defaults(func=cmd_load)
 
     args = parser.parse_args()
+    logger.info(f"practice.py {' '.join(sys.argv[1:])}: started")
     args.func(args)
 
 
