@@ -49,9 +49,20 @@ To uninstall: `./install.sh revert` (first read the run-checkpoint note in [Pitf
 
 `ENGINEPATCH_AUDIO=1 ./play.sh` also logs every sound bank and voice bank load, and every FMOD event looked up by GUID. The logs go to `enginepatch/logs/play-<timestamp>.log`.
 
+**Practice mode** (from the terminal): retry any room from a kept checkpoint, in Profile4 so your main profile is never rolled back. The game saves a checkpoint on entering each room.
+
+```
+uv run tools/practice.py keep [note]       # keep the current room's checkpoint (--previous: the room before)
+uv run tools/practice.py list
+uv run tools/practice.py load 3 --quit     # put entry 3 into Profile4 and relaunch; then PLAY → Profile4
+```
+
+Kept checkpoints live in `~/Library/Application Support/ZagreusJourneyMac/checkpoints/`. To make a practice run your main profile, quit the game and copy `Profile4.*` and `Profile4_Temp.sav` over Profile2's ([Pitfalls](docs/pitfalls.md), "Profiles").
+
 ## Safety and undo
 
 - **Save backups.** `./install.sh apply` copies the saves to `../save-backups/hades2-<timestamp>-pre-install/`. The oldest backup, from before any of this work, is `hades2-20261127-213540` (saves plus Steam userdata). To restore one: quit the game, then copy its `Hades II/` folder back into `~/Library/Application Support/Supergiant Games/`.
+- **Practice backups.** Every `practice.py load` copies the saves to `../save-backups/hades2-<timestamp>-practice-load/` before writing Profile4's checkpoint files. It never deletes old ones.
 - **Launcher backups.** Every Play copies the saves to `../save-backups/hades2-<timestamp>-launcher/` (~10 MB each). It keeps the newest 20 of those and deletes older ones; it never touches other backups.
 - **Undo paths:** `./install.sh revert` (checks `Content` against the pre-apply snapshot); `../hades2-mac-mods/tools/restore-vanilla.sh` (Scripts and Game only); Steam → Verify integrity of game files.
 - **If revert reports differences:** the files it lists aren't as they were before `apply`. The originals are in `install/state-failed-<timestamp>/orig/`; Steam → Verify integrity restores vanilla (then re-apply `../hades2-mac-mods`' patches, which the build treats as the baseline).
